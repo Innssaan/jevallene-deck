@@ -5,13 +5,17 @@ DeckButton button(String label, [int slot = -1]) =>
     DeckButton(label, 'key', {'keys': 'a'}, slot: slot);
 
 void main() {
-  test('an older deck gets the panel pages once, and a deleted one stays deleted', () {
+  test('an older deck gets the newer pages once, and a deleted one stays deleted', () {
     final deck = Deck.fromJson({
       'pages': [
         {'id': 'home', 'name': 'Utama', 'buttons': <dynamic>[]}
       ]
     });
-    expect([for (final p in deck.pages) p.kind], pageKinds.keys);
+    expect([for (final p in deck.pages) if (p.kind != 'grid') p.kind], pageKinds.keys.skip(1));
+    expect([for (final p in deck.pages) p.name], containsAll(['Discord', 'Spotify', 'YouTube']));
+    // A deck from the build that only had panel pages gets the app pages, not a second set of panels.
+    final second = Deck.fromJson({'v': 2, 'pages': deck.toJson()['pages']!});
+    expect(second.pages.where((p) => p.kind == 'mic').length, 1);
     deck.pages.removeWhere((p) => p.kind == 'obs');
     final again = Deck.fromJson(deck.toJson());
     expect(again.toJson(), deck.toJson());

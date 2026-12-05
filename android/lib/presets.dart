@@ -7,6 +7,13 @@ DeckButton _p(String label, String action, Map<String, dynamic> args, String ico
 DeckButton _k(String label, String keys, String icon, [int color = 0]) =>
     _p(label, 'key', {'keys': keys}, icon, color);
 
+/// Groups that can also be added as a whole page.
+const appPages = ['Discord', 'Spotify', 'YouTube', 'Zoom', 'Google Meet', 'Microsoft Teams'];
+
+// Most app shortcuts below only reach the app while its window is in front.
+DeckButton _volume(String label, String exe) =>
+    _p(label, 'dial', {'target': 'app', 'app': exe, 'step': 5}, 'volume_up', 0);
+
 /// Built fresh on every call, so an added button never shares its settings with the next one.
 Map<String, List<DeckButton>> presets() => {
       'Windows': [
@@ -64,6 +71,62 @@ Map<String, List<DeckButton>> presets() => {
         _p('Bisu mic', 'audio.set', {'target': 'mic', 'mute': 'toggle'}, 'mic', 5),
         _p('Sedang diputar', 'nowplaying', {'app': 'spotify'}, 'music', 2),
         _p('Stop suara', 'sound.stop', {}, 'mute', 3),
+      ],
+      // Set the same keys under Discord > Settings > Keybinds to use them while gaming.
+      'Discord': [
+        _k('Bisu mic', 'ctrl+shift+m', 'mic', 5),
+        _k('Deafen', 'ctrl+shift+d', 'mute', 5),
+        _p('Tahan bicara (F13)', 'key.hold', {'keys': 'f13'}, 'mic', 2),
+        _volume('Volume Discord', 'discord.exe'),
+        _p('Bisu Discord', 'audio.set', {'target': 'app', 'app': 'discord.exe', 'mute': 'toggle'}, 'mute', 3),
+        _k('Cari chat', 'ctrl+k', 'search', 1),
+        _k('Channel atas', 'alt+up', 'previous', 4),
+        _k('Channel bawah', 'alt+down', 'next', 4),
+      ],
+      'Spotify': [
+        _p('Sedang diputar', 'nowplaying', {'app': 'spotify'}, 'music', 2),
+        _p('Sebelumnya', 'media.control', {'app': 'spotify', 'op': 'prev'}, 'previous', 2),
+        _p('Putar/Jeda', 'media.control', {'app': 'spotify', 'op': 'toggle'}, 'play', 2),
+        _p('Berikutnya', 'media.control', {'app': 'spotify', 'op': 'next'}, 'next', 2),
+        _volume('Volume Spotify', 'spotify.exe'),
+        _k('Suka lagu', 'alt+shift+b', 'star', 4),
+        _k('Acak', 'ctrl+s', 'refresh', 1),
+        _k('Ulangi', 'ctrl+r', 'redo', 1),
+      ],
+      'YouTube': [
+        _k('Putar/Jeda', 'k', 'play', 5),
+        _k('Mundur 10 dtk', 'j', 'previous'),
+        _k('Maju 10 dtk', 'l', 'next'),
+        _k('Layar penuh', 'f', 'window', 1),
+        _k('Mode teater', 't', 'desktop', 1),
+        _k('Layar mini', 'i', 'tab', 1),
+        _k('Subtitle', 'c', 'text', 4),
+        _k('Bisu video', 'm', 'mute', 3),
+        _k('Lebih lambat', 'shift+,', 'undo'),
+        _k('Lebih cepat', 'shift+.', 'redo'),
+        _k('Video berikut', 'shift+n', 'next', 5),
+        _p('Volume utama', 'dial', {'target': 'master', 'step': 5}, 'volume_up', 0),
+      ],
+      'Zoom': [
+        _k('Mic', 'alt+a', 'mic', 5),
+        _k('Kamera', 'alt+v', 'camera', 1),
+        _k('Bagikan layar', 'alt+s', 'desktop', 2),
+        _k('Angkat tangan', 'alt+y', 'star', 4),
+        _k('Chat', 'alt+h', 'chat'),
+        _k('Keluar', 'alt+q', 'close', 5),
+      ],
+      'Google Meet': [
+        _k('Mic', 'ctrl+d', 'mic', 5),
+        _k('Kamera', 'ctrl+e', 'camera', 1),
+        _k('Angkat tangan', 'ctrl+alt+h', 'star', 4),
+        _k('Chat', 'ctrl+alt+c', 'chat'),
+      ],
+      'Microsoft Teams': [
+        _k('Mic', 'ctrl+shift+m', 'mic', 5),
+        _k('Kamera', 'ctrl+shift+o', 'camera', 1),
+        _k('Bagikan layar', 'ctrl+shift+e', 'desktop', 2),
+        _k('Angkat tangan', 'ctrl+shift+k', 'star', 4),
+        _k('Keluar', 'ctrl+shift+h', 'close', 5),
       ],
       'OBS': [
         _p('Streaming', 'obs.stream', {'op': 'toggle'}, 'camera', 5),

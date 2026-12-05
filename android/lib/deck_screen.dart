@@ -513,15 +513,18 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
             child: ListView(shrinkWrap: true, children: [
               for (final MapEntry(key: id, value: label) in pageKinds.entries)
                 ListTile(title: Text(label), onTap: () => Navigator.pop(context, id)),
+              for (final app in appPages)
+                ListTile(title: Text('Halaman $app'), onTap: () => Navigator.pop(context, app)),
             ]),
           ),
         );
         if (kind == null || !mounted) return;
-        final name = kind == 'grid' ? await _ask('Nama halaman', '') : pageKinds[kind];
+        final app = appPages.contains(kind);
+        final name = kind == 'grid' ? await _ask('Nama halaman', '') : (app ? kind : pageKinds[kind]);
         if (name == null || name.isEmpty || _deck == null) return;
         final id = 'p${DateTime.now().microsecondsSinceEpoch}';
         await _edit(() {
-          _deck!.pages.add(DeckPage(id, name, [], kind: kind));
+          _deck!.pages.add(DeckPage(id, name, app ? presets()[kind]! : [], kind: app ? 'grid' : kind));
           _page = id;
         });
       case 'rename' when _deck != null:

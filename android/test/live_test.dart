@@ -66,6 +66,12 @@ void main() {
     expect(missing('random', {}), isNotNull);
   });
 
+  test('every app page has its buttons', () {
+    for (final name in appPages) {
+      expect(presets()[name], isNotEmpty, reason: name);
+    }
+  });
+
   test('phone-only keys cannot be put inside a macro', () {
     for (final id in ['toggle', 'dial', 'profile', 'monitor', 'nowplaying', 'random', 'page.step', 'screen.off', ...widgetActions]) {
       expect(macroActions, isNot(contains(id)), reason: id);

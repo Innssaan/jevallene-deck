@@ -1,4 +1,5 @@
 // The deck layout. It is stored on the PC (PRD section 10) and travels as JSON.
+import 'presets.dart';
 
 
 const buttonColors = [0xFF2A2D33, 0xFF1F4E8C, 0xFF1E6B4F, 0xFF8C3B1F, 0xFF6B2A6E, 0xFF8C1F33];
@@ -46,6 +47,11 @@ const pageKinds = {
 List<DeckPage> _panelPages() => [
       for (final MapEntry(key: kind, value: name) in pageKinds.entries.skip(1))
         DeckPage('page-$kind', name, [], kind: kind),
+    ];
+
+/// The app pages every deck starts with; the others in [appPages] are added by hand.
+List<DeckPage> _starterAppPages() => [
+      for (final name in appPages.take(3)) DeckPage('app-${name.toLowerCase()}', name, presets()[name]!),
     ];
 
 class DeckPage {
@@ -113,8 +119,10 @@ class Deck {
   factory Deck.fromJson(Map<String, dynamic> j) {
     final pages = [for (final p in j['pages'] as List) DeckPage.fromJson(p as Map<String, dynamic>)];
     if (pages.isEmpty) return Deck.initial();
-    // Decks saved before panel pages existed get them once; deleting one afterwards sticks.
-    if (j['v'] != 2) pages.addAll(_panelPages());
+    // Older decks get the newer pages once; deleting one afterwards sticks.
+    final version = j['v'] as int? ?? 1;
+    if (version < 2) pages.addAll(_panelPages());
+    if (version < 3) pages.addAll(_starterAppPages());
     final layout = j['layout'];
     return Deck(pages, layout: layouts.containsKey(layout) ? layout as String : '5x3');
   }
@@ -131,11 +139,12 @@ class Deck {
           ])
             DeckButton(label, 'key', {'keys': keys}, icon: icon, color: buttonColors[color]),
         ]),
+        ..._starterAppPages(),
         ..._panelPages(),
       ]);
 
   Map<String, dynamic> toJson() =>
-      {'v': 2, 'layout': layout, 'pages': [for (final p in pages) p.toJson()]};
+      {'v': 3, 'layout': layout, 'pages': [for (final p in pages) p.toJson()]};
 
   Iterable<DeckPage> get topPages => pages.where((p) => p.parent == null);
 
