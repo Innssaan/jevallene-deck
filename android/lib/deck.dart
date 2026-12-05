@@ -73,6 +73,25 @@ void _freshIcons(List<DeckPage> pages) {
   }
 }
 
+/// Takes the starter keys nobody used off the home page and closes the gaps. A key that was changed stays.
+void _trimHome(List<DeckPage> pages) {
+  const gone = {
+    'Salin': 'ctrl+c', 'Tempel': 'ctrl+v', 'Simpan': 'ctrl+s', 'Sebelumnya': 'prevtrack',
+    'Putar/Jeda': 'playpause', 'Berikutnya': 'nexttrack',
+  };
+  const first = ['Vol -', 'Vol +', 'Bisu', 'Urungkan', 'Desktop'];
+  for (final page in pages.where((p) => p.id == 'home')) {
+    final before = page.buttons.length;
+    page.buttons.removeWhere((b) => b.action == 'key' && gone[b.label] != null && b.args['keys'] == gone[b.label]);
+    if (page.buttons.length == before) continue;
+    int rank(DeckButton b) => first.contains(b.label) ? first.indexOf(b.label) : first.length + b.slot;
+    final order = [...page.buttons]..sort((a, b) => rank(a).compareTo(rank(b)));
+    for (final (i, b) in order.indexed) {
+      b.slot = i;
+    }
+  }
+}
+
 class DeckPage {
   final String id;
   String name;
@@ -143,6 +162,7 @@ class Deck {
     if (version < 2) pages.addAll(_panelPages());
     if (version < 3) pages.addAll(_starterAppPages());
     if (version < 4) _freshIcons(pages);
+    if (version < 5) _trimHome(pages);
     final layout = j['layout'];
     return Deck(pages, layout: layouts.containsKey(layout) ? layout as String : '5x3');
   }
@@ -150,12 +170,8 @@ class Deck {
   factory Deck.initial() => Deck([
         DeckPage('home', 'Utama', [
           for (final (label, keys, icon, color) in [
-            ('Salin', 'ctrl+c', 'copy', 1), ('Tempel', 'ctrl+v', 'paste', 1),
-            ('Urungkan', 'ctrl+z', 'undo', 3), ('Simpan', 'ctrl+s', 'save', 2),
-            ('Desktop', 'win+d', 'desktop', 0), ('Sebelumnya', 'prevtrack', 'previous', 4),
-            ('Putar/Jeda', 'playpause', 'play', 4), ('Berikutnya', 'nexttrack', 'next', 4),
             ('Vol -', 'volumedown', 'volume_down', 0), ('Vol +', 'volumeup', 'volume_up', 0),
-            ('Bisu', 'mute', 'mute', 5),
+            ('Bisu', 'mute', 'mute', 5), ('Urungkan', 'ctrl+z', 'undo', 3), ('Desktop', 'win+d', 'desktop', 0),
           ])
             DeckButton(label, 'key', {'keys': keys}, icon: icon, color: buttonColors[color]),
         ]),
@@ -164,7 +180,7 @@ class Deck {
       ]);
 
   Map<String, dynamic> toJson() =>
-      {'v': 4, 'layout': layout, 'pages': [for (final p in pages) p.toJson()]};
+      {'v': 5, 'layout': layout, 'pages': [for (final p in pages) p.toJson()]};
 
   Iterable<DeckPage> get topPages => pages.where((p) => p.parent == null);
 

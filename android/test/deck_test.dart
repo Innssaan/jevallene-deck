@@ -38,6 +38,27 @@ void main() {
     expect([for (final b in deck.pages.first.buttons) b.icon], ['shuffle', 'redo', 'star']);
   });
 
+  test('the starter keys leave the home page once, other keys stay and close up', () {
+    Map<String, dynamic> key(String label, String keys, int slot) =>
+        {'label': label, 'action': 'key', 'args': {'keys': keys}, 'color': 0, 'slot': slot};
+    final deck = Deck.fromJson({
+      'v': 4,
+      'pages': [
+        {
+          'id': 'home',
+          'name': 'Utama',
+          'buttons': [
+            key('Salin', 'ctrl+c', 0), key('Urungkan', 'ctrl+z', 1), key('Simpan', 'ctrl+shift+s', 2),
+            key('Berikutnya', 'nexttrack', 3), key('Vol +', 'volumeup', 4)
+          ]
+        }
+      ]
+    });
+    final home = deck.pages.first.buttons;
+    expect({for (final b in home) b.label: b.slot}, {'Urungkan': 1, 'Vol +': 0, 'Simpan': 2});
+    expect([for (final b in Deck.initial().pages.first.buttons) b.label], ['Vol -', 'Vol +', 'Bisu', 'Urungkan', 'Desktop']);
+  });
+
   test('a layout saved before slots existed keeps every button, in order', () {
     final deck = Deck.fromJson({
       'pages': [
