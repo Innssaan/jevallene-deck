@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'deck.dart';
 import 'knob.dart';
 import 'theme.dart';
+import 'tilt.dart';
 
 /// An icon value starting with this is the user's own picture, base64 encoded.
 const imageIconPrefix = 'data:';
@@ -198,7 +199,8 @@ class _DeckKeyState extends State<DeckKey> {
         scale: _down ? 0.9 : 1,
         duration: Duration(milliseconds: _down ? 70 : 260),
         curve: _down ? Curves.easeOut : Curves.easeOutBack,
-        child: LayoutBuilder(builder: (context, box) {
+        // Inside the scale, so the light shrinks with the key when it is pressed.
+        child: Tilt(child: LayoutBuilder(builder: (context, box) {
           final side = box.biggest.shortestSide;
           final radius = BorderRadius.circular(side * 0.18);
           // The default grey is clear glass; the other colours tint it.
@@ -293,6 +295,7 @@ class _DeckKeyState extends State<DeckKey> {
             ),
           );
         }),
+        ),
         ),
       ),
     );

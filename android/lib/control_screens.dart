@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'client.dart';
 import 'knob.dart';
 import 'theme.dart';
+import 'tilt.dart';
 
 /// The body of a page that is not a button grid. Each kind has its own layout.
 Widget panel(String kind, DeckClient client) => switch (kind) {
@@ -101,7 +102,9 @@ Widget _round(String label, IconData icon, double size, VoidCallback onTap, {Col
       label: label,
       excludeSemantics: true,
       onTap: onTap,
-      child: AnimatedContainer(
+      child: Tilt(
+        corner: 0.5,
+        child: AnimatedContainer(
         duration: const Duration(milliseconds: 280),
         curve: Curves.easeOut,
         width: size,
@@ -124,6 +127,7 @@ Widget _round(String label, IconData icon, double size, VoidCallback onTap, {Col
               child: Icon(icon, key: ValueKey(icon), size: size * 0.4),
             ),
           ),
+        ),
         ),
       ),
     );
@@ -294,7 +298,7 @@ Widget _soundPanel(DeckClient client) => _Live(
               crossAxisSpacing: 10,
               children: [
                 for (final s in sounds)
-                  Material(
+                  Tilt(corner: 0.16, child: Material(
                     color: playing.containsKey(s['id']) ? lit.withValues(alpha: 0.2) : frost(0.06),
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(22),
@@ -325,7 +329,7 @@ Widget _soundPanel(DeckClient client) => _Live(
                         Text('${s['name']}', maxLines: 1, overflow: TextOverflow.ellipsis),
                       ]),
                     ),
-                  ),
+                  )),
               ],
             ),
           ),
@@ -356,7 +360,7 @@ Widget _obsPanel(DeckClient client) => _Live(
         Widget big(String label, IconData icon, bool on, String action) => Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(5),
-                child: Material(
+                child: Tilt(corner: 0.16, child: Material(
                   color: on ? Colors.redAccent.withValues(alpha: 0.28) : frost(0.06),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(22),
@@ -374,7 +378,7 @@ Widget _obsPanel(DeckClient client) => _Live(
                       ]),
                     ),
                   ),
-                ),
+                )),
               ),
             );
         return [

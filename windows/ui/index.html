@@ -29,8 +29,16 @@
   input[type="checkbox"] { accent-color: var(--accent); }
   input[type="range"] { accent-color: var(--accent); padding: 0; }
   input[type="number"] { width: 90px; }
-  button { cursor: pointer; transition: background 0.12s; }
-  button:hover { background: rgba(255, 255, 255, 0.14); }
+  button { cursor: pointer; transition: background 0.18s, transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s, border-color 0.18s; }
+  button:hover:enabled { background: rgba(255, 255, 255, 0.15); border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 6px 18px rgba(157, 184, 255, 0.22); }
+  button:active:enabled { transform: translateY(0) scale(0.96); }
+  input, select { transition: border-color 0.18s, background 0.18s; }
+  input:hover, select:hover { border-color: rgba(157, 184, 255, 0.55); }
+  section { transition: transform 0.25s ease, border-color 0.25s, box-shadow 0.25s; }
+  section:hover { transform: translateY(-3px); border-color: rgba(157, 184, 255, 0.35); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35); }
+  li { transition: background 0.18s, padding 0.18s; border-radius: 8px; }
+  li:hover { background: rgba(255, 255, 255, 0.05); padding-left: 8px; padding-right: 8px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; transform: none !important; } }
   button:disabled { opacity: 0.4; cursor: default; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   ul { list-style: none; padding: 0; margin: 0; }
