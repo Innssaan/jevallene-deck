@@ -5,6 +5,19 @@ DeckButton button(String label, [int slot = -1]) =>
     DeckButton(label, 'key', {'keys': 'a'}, slot: slot);
 
 void main() {
+  test('an older deck gets the panel pages once, and a deleted one stays deleted', () {
+    final deck = Deck.fromJson({
+      'pages': [
+        {'id': 'home', 'name': 'Utama', 'buttons': <dynamic>[]}
+      ]
+    });
+    expect([for (final p in deck.pages) p.kind], pageKinds.keys);
+    deck.pages.removeWhere((p) => p.kind == 'obs');
+    final again = Deck.fromJson(deck.toJson());
+    expect(again.toJson(), deck.toJson());
+    expect(again.pages.any((p) => p.kind == 'obs'), isFalse);
+  });
+
   test('a layout saved before slots existed keeps every button, in order', () {
     final deck = Deck.fromJson({
       'pages': [

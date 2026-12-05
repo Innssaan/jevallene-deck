@@ -1,7 +1,7 @@
 # Rencana fitur (PRD v1.2, MVP)
 
 Urutan dari user (2026-12-06): semua fitur dulu, lalu UI, lalu uji sambungan HP dan PC.
-UI sementara dibuat polos. Tanda [x] = kode selesai, belum tentu teruji di perangkat asli.
+Tanda [x] = kode selesai, belum tentu teruji di perangkat asli.
 
 - [x] 1. Input: tahan tombol, ulang, gerak mouse; dilepas otomatis saat koneksi putus
 - [x] 2. Macro: jeda, ulang, kondisi, variabel, stop, abaikan galat; maks 1000 aksi / 10 menit / 5 tingkat / 100 ulang
@@ -12,14 +12,18 @@ UI sementara dibuat polos. Tanda [x] = kode selesai, belum tentu teruji di peran
 - [x] 7. Tutup aplikasi, izin per perangkat, layar audit log, backup/restore dan import/export
 - [x] 8. Penemuan PC otomatis (mDNS)
 - [x] 9. Ikon dari gambar sendiri
+- [x] 10. Ketik teks, daya PC (izin mati secara bawaan), CPU/RAM
+- [x] 11. Tombol hidup, toggle, kenop, widget waktu, status media, daftar tombol siap pakai
+- [x] 12. UI gaya kaca di HP dan PC
+- [x] 13. Halaman berjenis (Microphone, Audio, Media, Soundboard, OBS, Trackpad) dengan judul, panah, dan titik
 
 ## Belum diuji di perangkat asli
 
-Tombol/mouse sungguhan, ubah volume/perangkat, bunyi soundboard, OBS asli, mDNS, pilih gambar, HP user.
+Tombol/mouse sungguhan, ubah volume/perangkat, bunyi soundboard, OBS asli, mDNS, pilih gambar, ketik teks, daya PC, HP user.
 
 ## Belum dibuat
 
-Status pemutaran media di HP (PC sudah punya `media.status`), batalkan satu macro saja (stop menghentikan semua),
+Batalkan satu macro saja (stop menghentikan semua),
 putuskan perangkat tanpa mencabut dan status online, pengaturan ukuran/latar tombol, log diagnostik, autostart,
 installer, tanda tangan rilis, fitur pasca-MVP PRD.
 

@@ -26,6 +26,22 @@ class DeckButton {
       DeckButton(label, action, Map.of(args), color: color, icon: icon);
 }
 
+/// What a page is made of. Only 'grid' holds buttons; the others are live control panels.
+const pageKinds = {
+  'grid': 'Tombol',
+  'mic': 'Microphone',
+  'audio': 'Audio',
+  'media': 'Media',
+  'sound': 'Soundboard',
+  'obs': 'OBS Studio',
+  'trackpad': 'Trackpad',
+};
+
+List<DeckPage> _panelPages() => [
+      for (final MapEntry(key: kind, value: name) in pageKinds.entries.skip(1))
+        DeckPage('page-$kind', name, [], kind: kind),
+    ];
+
 class DeckPage {
   final String id;
   String name;
@@ -33,8 +49,9 @@ class DeckPage {
   /// Set when this page is a folder: the page its back key returns to.
   final String? parent;
   final List<DeckButton> buttons;
+  final String kind;
 
-  DeckPage(this.id, this.name, this.buttons, {this.parent}) {
+  DeckPage(this.id, this.name, this.buttons, {this.parent, this.kind = 'grid'}) {
     // Layouts saved before slots existed, or with clashes, are placed in order. Nothing is dropped.
     final used = <int>{if (parent != null) 0};
     for (final b in buttons) {
@@ -51,12 +68,14 @@ class DeckPage {
   factory DeckPage.fromJson(Map<String, dynamic> j) => DeckPage(
       j['id'] as String, j['name'] as String,
       [for (final b in j['buttons'] as List) DeckButton.fromJson(b as Map<String, dynamic>)],
-      parent: j['parent'] as String?);
+      parent: j['parent'] as String?,
+      kind: pageKinds.containsKey(j['kind']) ? j['kind'] as String : 'grid');
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
         if (parent != null) 'parent': parent,
+        if (kind != 'grid') 'kind': kind,
         'buttons': [for (final b in buttons) b.toJson()],
       };
 
@@ -88,6 +107,8 @@ class Deck {
   factory Deck.fromJson(Map<String, dynamic> j) {
     final pages = [for (final p in j['pages'] as List) DeckPage.fromJson(p as Map<String, dynamic>)];
     if (pages.isEmpty) return Deck.initial();
+    // Decks saved before panel pages existed get them once; deleting one afterwards sticks.
+    if (j['v'] != 2) pages.addAll(_panelPages());
     final layout = j['layout'];
     return Deck(pages, layout: layouts.containsKey(layout) ? layout as String : '5x3');
   }
@@ -104,10 +125,11 @@ class Deck {
           ])
             DeckButton(label, 'key', {'keys': keys}, icon: icon, color: buttonColors[color]),
         ]),
+        ..._panelPages(),
       ]);
 
   Map<String, dynamic> toJson() =>
-      {'layout': layout, 'pages': [for (final p in pages) p.toJson()]};
+      {'v': 2, 'layout': layout, 'pages': [for (final p in pages) p.toJson()]};
 
   Iterable<DeckPage> get topPages => pages.where((p) => p.parent == null);
 

@@ -43,7 +43,7 @@ Every frame is one JSON object:
 - Pairing: 5 failures per 10 minutes per source address, then a 10-minute lockout.
 - Unknown `v`, `type` or `action` is rejected with `error`.
 - Everything a connection holds down (`*.hold`) is released, and that device's macros are cancelled, when it drops.
-- Per-device permissions: `input`, `launch`, `audio`, `sound`, `obs`, `media`, `deck`. Reading (`*.get`, `*.list`,
+- Per-device permissions: `input`, `launch`, `audio`, `sound`, `obs`, `media`, `deck`, `power` (off until the PC owner ticks it). `input` covers `key*`, `mouse*` and `text.type`. Reading (`*.get`, `*.list`,
   `*.status`) and releasing (`down: false`) are always allowed.
 - Paths, the OBS port and the OBS password come from the PC; whatever the phone sends for them is discarded.
 - Maximum frame size: 4 MiB.
@@ -63,6 +63,9 @@ to an address whose certificate matches the pinned fingerprint.
 | `mouse.hold` | `{"button", "down": bool}` | |
 | `mouse.scroll` | `{"steps": -20..20, not 0}` | |
 | `mouse.move` | `{"dx", "dy"}`, each -2000..2000 | |
+| `text.type` | `{"text": 1..2000 characters, "enter"?: bool}` | |
+| `system.power` | `{"op": "lock" / "sleep" / "shutdown" / "restart" / "cancel"}`; shutdown and restart wait 10 s | |
+| `system.status` | | `{"cpu", "ram"}` in percent |
 | `launch`, `app.close` | `{"appId"}` from `apps.list`, never a path | |
 | `apps.list` | | `{"apps": [{"id", "name"}]}` |
 | `deck.get` | | `{"deck": object or null}` |

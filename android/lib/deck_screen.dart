@@ -307,10 +307,14 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
 
   void _swipe(DragEndDetails details) {
     final speed = details.primaryVelocity ?? 0;
-    if (_deck == null || _current.parent != null || speed.abs() < 200) return;
+    if (speed.abs() >= 200) _turn(speed < 0 ? 1 : -1);
+  }
+
+  /// Moves to the neighbouring page, wrapping around. Folders only have their back key.
+  void _turn(int direction) {
+    if (_deck == null || _current.parent != null) return;
     final top = _deck!.topPages.toList();
-    final next = top.indexOf(_current) + (speed < 0 ? 1 : -1);
-    if (next >= 0 && next < top.length) _open(top[next].id);
+    _open(top[(top.indexOf(_current) + direction) % top.length].id);
   }
 
   Future<void> _editButton({DeckButton? existing, int? slot}) async {
@@ -467,14 +471,6 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
 
   Future<void> _menu(String choice) async {
     switch (choice) {
-      case 'audio':
-        await _show(audioScreen(_client));
-      case 'sound':
-        await _show(soundScreen(_client));
-      case 'obs':
-        await _show(obsScreen(_client));
-      case 'trackpad':
-        await _show(Trackpad(client: _client));
       case 'profiles':
         await _profiles();
       case 'stopAll':
@@ -483,11 +479,22 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
       case 'editing':
         setState(() => _editing = !_editing);
       case 'add':
-        final name = await _ask('Nama halaman', '');
+        final kind = await showModalBottomSheet<String>(
+          context: context,
+          isScrollControlled: true,
+          builder: (context) => SafeArea(
+            child: ListView(shrinkWrap: true, children: [
+              for (final MapEntry(key: id, value: label) in pageKinds.entries)
+                ListTile(title: Text(label), onTap: () => Navigator.pop(context, id)),
+            ]),
+          ),
+        );
+        if (kind == null || !mounted) return;
+        final name = kind == 'grid' ? await _ask('Nama halaman', '') : pageKinds[kind];
         if (name == null || name.isEmpty || _deck == null) return;
         final id = 'p${DateTime.now().microsecondsSinceEpoch}';
         await _edit(() {
-          _deck!.pages.add(DeckPage(id, name, []));
+          _deck!.pages.add(DeckPage(id, name, [], kind: kind));
           _page = id;
         });
       case 'rename' when _deck != null:
@@ -498,7 +505,7 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
         final page = _current;
         if (page.parent != null) return _say('Hapus folder lewat tombol foldernya.');
         if (_deck!.topPages.length == 1) return _say('Minimal harus ada satu halaman.');
-        if (await _confirm('Hapus halaman "${page.name}" beserta tombolnya?')) {
+        if (await _confirm('Hapus halaman "${page.name}" beserta isinya?')) {
           await _edit(() {
             for (final button in page.buttons.toList()) {
               _deck!.remove(page, button);
@@ -525,17 +532,6 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
     }
   }
 
-  String _title(String status) {
-    if (_client.state != LinkState.online || _library == null) return status;
-    final parts = [
-      if (_library!.profiles.length > 1) _library!.current.name,
-      _current.name,
-      if (_switchedBy != null) 'otomatis: $_switchedBy',
-      if (_editing) 'mode ubah',
-    ];
-    return parts.join(' · ');
-  }
-
   Widget _header() {
     final (status, color) = switch (_client.state) {
       LinkState.online => ('Tersambung', Colors.greenAccent),
@@ -543,82 +539,66 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
       LinkState.offline => ('Terputus', Colors.redAccent),
       LinkState.rejected => ('Ditolak', Colors.redAccent),
     };
-    final parent = _deck == null ? null : _current.parent;
+    final page = _deck == null ? null : _current;
+    final several = (_deck?.topPages.length ?? 0) > 1;
+    final detail = [
+      status,
+      if ((_library?.profiles.length ?? 0) > 1) _library!.current.name,
+      if (_switchedBy != null) 'otomatis: $_switchedBy',
+      if (_editing) 'mode ubah',
+    ].join(' · ');
+    Widget arrow(String tooltip, IconData icon, VoidCallback? onPressed) => SizedBox(
+          width: 48,
+          child: onPressed == null
+              ? null
+              : IconButton(tooltip: tooltip, icon: Icon(icon, size: 30), onPressed: onPressed),
+        );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
-      child: Glass(
-        radius: 16,
-        child: SizedBox(
-          height: 46,
-          child: Row(children: [
-            if (parent != null)
-              IconButton(
-                  tooltip: 'Kembali',
-                  icon: const Icon(Icons.arrow_back_rounded),
-                  onPressed: () => _open(parent))
-            else
-              const SizedBox(width: 16),
-            Tooltip(message: status, child: Icon(Icons.circle, size: 8, color: color)),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(_title(status),
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w500, letterSpacing: 0.2)),
-            ),
-            IconButton(
-                tooltip: 'Hentikan semua macro dan suara',
-                icon: const Icon(Icons.stop_circle_outlined),
-                onPressed: () => _menu('stopAll')),
-            IconButton(tooltip: 'Menu', icon: const Icon(Icons.tune_rounded), onPressed: _openMenu),
-          ]),
-        ),
-      ),
+      padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          const SizedBox(width: 12),
+          Icon(Icons.circle, size: 8, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+              child: Text(detail,
+                  overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: frost(0.6)))),
+          IconButton(
+              tooltip: 'Hentikan semua macro dan suara',
+              icon: const Icon(Icons.stop_circle_outlined, size: 20),
+              onPressed: () => _menu('stopAll')),
+          IconButton(tooltip: 'Menu', icon: const Icon(Icons.tune_rounded, size: 20), onPressed: _openMenu),
+        ]),
+        Row(children: [
+          if (page?.parent != null)
+            arrow('Kembali', Icons.arrow_back_rounded, () => _open(page!.parent!))
+          else
+            arrow('Halaman sebelumnya', Icons.chevron_left_rounded, several ? () => _turn(-1) : null),
+          Expanded(
+            child: Text(page?.name ?? '',
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: 0.3)),
+          ),
+          arrow('Halaman berikutnya', Icons.chevron_right_rounded,
+              several && page?.parent == null ? () => _turn(1) : null),
+        ]),
+      ]),
     );
   }
-
   Future<void> _openMenu() async {
     final choice = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       builder: (context) {
         void pick(String id) => Navigator.pop(context, id);
-        Widget panel(String id, String label, IconData icon) => Semantics(
-              button: true,
-              label: label,
-              excludeSemantics: true,
-              onTap: () => pick(id),
-              child: SizedBox(
-                width: 98,
-                child: Glass(
-                  blur: false,
-                  child: InkWell(
-                    onTap: () => pick(id),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      child: Column(children: [
-                        Icon(icon),
-                        const SizedBox(height: 6),
-                        Text(label, style: const TextStyle(fontSize: 12)),
-                      ]),
-                    ),
-                  ),
-                ),
-              ),
-            );
         Widget action(String id, String label, IconData icon) =>
             ActionChip(avatar: Icon(icon, size: 18), label: Text(label), onPressed: () => pick(id));
         return SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(18),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
-                panel('audio', 'Audio', Icons.graphic_eq_rounded),
-                panel('sound', 'Soundboard', Icons.music_note_rounded),
-                panel('obs', 'OBS Studio', Icons.videocam_rounded),
-                panel('trackpad', 'Trackpad', Icons.mouse_rounded),
-                panel('profiles', 'Profil', Icons.layers_rounded),
-              ]),
-              const SizedBox(height: 10),
+              action('profiles', 'Profil', Icons.layers_rounded),
               SwitchListTile(
                   title: const Text('Mode ubah'), value: _editing, onChanged: (_) => pick('editing')),
               const Text('Halaman'),
@@ -783,8 +763,11 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
                   ? const Center(child: Text('Menunggu deck dari PC…'))
                   : GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onHorizontalDragEnd: _swipe,
-                      child: LayoutBuilder(builder: (_, box) => _grid(box)),
+                      // A sideways swipe on the trackpad moves the pointer, so only the arrows turn it.
+                      onHorizontalDragEnd: _current.kind == 'trackpad' ? null : _swipe,
+                      child: _current.kind == 'grid'
+                          ? LayoutBuilder(builder: (_, box) => _grid(box))
+                          : KeyedSubtree(key: ValueKey(_current.id), child: panel(_current.kind, _client)),
                     ),
             ),
             if (top.length > 1 && parent == null)

@@ -1,4 +1,4 @@
-// Live control panels: audio mixer, soundboard, OBS and the trackpad.
+// The control pages (microphone, audio, media, soundboard, OBS) and the trackpad.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -6,16 +6,25 @@ import 'package:flutter/material.dart';
 import 'client.dart';
 import 'theme.dart';
 
-/// A screen that shows the PC's answer to [query] and refreshes it while open.
+/// The body of a page that is not a button grid. Each kind has its own layout.
+Widget panel(String kind, DeckClient client) => switch (kind) {
+      'mic' => _micPanel(client),
+      'audio' => _audioPanel(client),
+      'media' => _mediaPanel(client),
+      'sound' => _soundPanel(client),
+      'obs' => _obsPanel(client),
+      _ => Trackpad(client: client, embedded: true),
+    };
+
+typedef _Send = Future<void> Function(String, [Map<String, dynamic>]);
+
+/// Shows the PC's answers to [queries] and refreshes them while on screen.
 class _Live extends StatefulWidget {
-  const _Live({required this.client, required this.title, required this.queries, required this.build, this.actions});
+  const _Live({required this.client, required this.queries, required this.build});
 
   final DeckClient client;
-  final String title;
   final List<String> queries;
-  final List<Widget> Function(
-      Map<String, dynamic> data, Future<void> Function(String, [Map<String, dynamic>]) send) build;
-  final List<Widget> Function(Future<void> Function(String, [Map<String, dynamic>]) send)? actions;
+  final List<Widget> Function(Map<String, dynamic> data, _Send send) build;
 
   @override
   State<_Live> createState() => _LiveState();
@@ -41,7 +50,8 @@ class _LiveState extends State<_Live> {
   }
 
   Future<void> _refresh() async {
-    if (_busy) return;
+    final life = WidgetsBinding.instance.lifecycleState;
+    if (_busy || (life != null && life != AppLifecycleState.resumed)) return;
     _busy = true;
     try {
       final data = <String, dynamic>{};
@@ -73,19 +83,295 @@ class _LiveState extends State<_Live> {
   @override
   Widget build(BuildContext context) {
     final data = _data;
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.title), actions: widget.actions?.call(_send)),
-      body: ListView(padding: const EdgeInsets.all(12), children: [
-        if (_problem != null) Text(_problem!, style: const TextStyle(color: Colors.amberAccent)),
-        if (data != null)
-          ...widget.build(data, _send)
-        else if (_problem == null)
-          const Center(child: CircularProgressIndicator()),
-      ]),
-    );
+    return ListView(padding: const EdgeInsets.all(14), children: [
+      if (_problem != null)
+        Text(_problem!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.amberAccent)),
+      if (data != null)
+        ...widget.build(data, _send)
+      else if (_problem == null)
+        const Center(child: CircularProgressIndicator()),
+    ]);
   }
 }
 
+/// The large round control in the middle of the microphone and media pages.
+Widget _round(String label, IconData icon, double size, VoidCallback onTap, {Color? glow}) => Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Material(
+        color: glow?.withValues(alpha: 0.22) ?? frost(0.07),
+        shape: CircleBorder(side: BorderSide(color: glow ?? frost(0.14), width: glow == null ? 1 : 2)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(onTap: onTap, child: SizedBox.square(dimension: size, child: Icon(icon, size: size * 0.4))),
+      ),
+    );
+
+/// Stacked when upright, side by side in landscape so the controls stay on screen.
+Widget _twoUp(Widget first, List<Widget> second) => Builder(builder: (context) {
+      final rest = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: second);
+      return MediaQuery.orientationOf(context) == Orientation.landscape
+          ? Row(children: [Expanded(child: first), const SizedBox(width: 16), Expanded(child: rest)])
+          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [first, const SizedBox(height: 24), rest]);
+    });
+
+Widget _volume(String name, Map<String, dynamic> state, Map<String, dynamic> target, _Send send) => _Volume(
+      key: ValueKey(target.toString()),
+      name: name,
+      volume: state['volume'] as num,
+      muted: state['muted'] == true,
+      change: (change) => send('audio.set', {...target, ...change}),
+    );
+
+Widget _devices(String title, List<dynamic> list, _Send send) {
+  final current = list.where((d) => d['default'] == true).firstOrNull;
+  return Padding(
+    padding: const EdgeInsets.only(top: 6, bottom: 10),
+    child: DropdownButtonFormField<String>(
+      key: ValueKey('$title${current?['id']}'),
+      initialValue: current?['id'] as String?,
+      isExpanded: true,
+      decoration: InputDecoration(labelText: title),
+      items: [
+        for (final d in list)
+          DropdownMenuItem(value: d['id'] as String, child: Text('${d['name']}', overflow: TextOverflow.ellipsis))
+      ],
+      onChanged: (id) => send('audio.device', {'id': id}),
+    ),
+  );
+}
+
+Widget _micPanel(DeckClient client) => _Live(
+      client: client,
+      queries: const ['audio.get'],
+      build: (data, send) {
+        final mic = data['mic'] as Map<String, dynamic>?;
+        if (mic == null) return const [Center(child: Text('PC tidak punya mikrofon.'))];
+        final muted = mic['muted'] == true;
+        return [
+          _twoUp(
+            Column(mainAxisSize: MainAxisSize.min, children: [
+              const SizedBox(height: 10),
+              _round(
+                muted ? 'Bunyikan mikrofon' : 'Bisukan mikrofon',
+                muted ? Icons.mic_off_rounded : Icons.mic_rounded,
+                170,
+                () => send('audio.set', {'target': 'mic', 'mute': !muted}),
+                glow: muted ? Colors.redAccent : lit,
+              ),
+              const SizedBox(height: 12),
+              Text(muted ? 'Dibisukan' : 'Aktif', style: const TextStyle(fontSize: 18)),
+            ]),
+            [
+              _volume('Volume mic', mic, {'target': 'mic'}, send),
+              _devices('Masukan', data['inputs'] as List, send),
+            ],
+          ),
+        ];
+      },
+    );
+
+Widget _audioPanel(DeckClient client) => _Live(
+      client: client,
+      queries: const ['audio.get'],
+      build: (data, send) => [
+        if (data['master'] != null)
+          _volume('Volume utama', data['master'] as Map<String, dynamic>, {'target': 'master'}, send),
+        _devices('Keluaran', data['outputs'] as List, send),
+        const Text('Per aplikasi'),
+        const SizedBox(height: 8),
+        for (final app in data['apps'] as List)
+          _volume('${app['app']}', app as Map<String, dynamic>, {'target': 'app', 'app': app['app']}, send),
+      ],
+    );
+
+Widget _mediaPanel(DeckClient client) => _Live(
+      client: client,
+      queries: const ['media.status', 'audio.get'],
+      build: (data, send) {
+        final title = '${data['title'] ?? ''}';
+        final artist = '${data['artist'] ?? ''}';
+        Widget control(String label, IconData icon, double size, String op) =>
+            _round(label, icon, size, () => send('media.control', {'op': op}));
+        return [
+          _twoUp(
+          Glass(
+            blur: false,
+            radius: 24,
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 22),
+            child: Column(children: [
+              Icon(Icons.album_rounded, size: 56, color: frost(0.5)),
+              const SizedBox(height: 12),
+              Text(title.isEmpty ? 'Tidak ada yang diputar' : title,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+              if (artist.isNotEmpty) Text(artist, style: TextStyle(color: frost(0.6))),
+            ]),
+          ),
+          [
+            Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+              control('Sebelumnya', Icons.skip_previous_rounded, 68, 'prev'),
+              control('Putar atau jeda', data['playing'] == true ? Icons.pause_rounded : Icons.play_arrow_rounded, 96,
+                  'toggle'),
+              control('Berikutnya', Icons.skip_next_rounded, 68, 'next'),
+            ]),
+            const SizedBox(height: 20),
+            if (data['master'] != null)
+              _volume('Volume', data['master'] as Map<String, dynamic>, {'target': 'master'}, send),
+          ],
+          ),
+        ];
+      },
+    );
+
+/// Pads: tap plays or stops, hold for loop and queue.
+Widget _soundPanel(DeckClient client) => _Live(
+      client: client,
+      queries: const ['sound.list', 'sound.status'],
+      build: (data, send) {
+        final sounds = data['sounds'] as List;
+        String name(Object? id) => '${sounds.where((s) => s['id'] == id).firstOrNull?['name'] ?? id}';
+        final playing = {for (final p in data['playing'] as List) p['id']: p};
+        final queue = data['queue'] as List;
+        return [
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            IconButton(
+                tooltip: 'Jeda/lanjut semua', icon: const Icon(Icons.pause_rounded), onPressed: () => send('sound.pause')),
+            IconButton(
+                tooltip: 'Antrean berikutnya',
+                icon: const Icon(Icons.skip_next_rounded),
+                onPressed: () => send('sound.queue', {'op': 'next'})),
+            IconButton(
+                tooltip: 'Hentikan semua', icon: const Icon(Icons.stop_rounded), onPressed: () => send('sound.stop')),
+          ]),
+          if (sounds.isEmpty)
+            const Text('Belum ada suara. Tambahkan di aplikasi PC, bagian Soundboard.', textAlign: TextAlign.center),
+          Builder(
+            builder: (context) => GridView.extent(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              maxCrossAxisExtent: 140,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              children: [
+                for (final s in sounds)
+                  Material(
+                    color: playing.containsKey(s['id']) ? lit.withValues(alpha: 0.2) : frost(0.06),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(22),
+                        side: BorderSide(color: playing.containsKey(s['id']) ? lit : frost(0.12))),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => send('sound.play', {'id': s['id'], 'mode': 'toggle'}),
+                      onLongPress: () => showModalBottomSheet<void>(
+                        context: context,
+                        builder: (sheet) => SafeArea(
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            for (final (text, action, args) in [
+                              ('Ulang terus', 'sound.play', {'id': s['id'], 'mode': 'loop'}),
+                              ('Tambah ke antrean', 'sound.queue', {'id': s['id'], 'op': 'add'}),
+                            ])
+                              ListTile(
+                                  title: Text(text),
+                                  onTap: () {
+                                    Navigator.pop(sheet);
+                                    send(action, args);
+                                  }),
+                          ]),
+                        ),
+                      ),
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Icon(playing.containsKey(s['id']) ? Icons.graphic_eq_rounded : Icons.music_note_rounded, size: 32),
+                        const SizedBox(height: 8),
+                        Text('${s['name']}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ]),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (queue.isNotEmpty) ...[
+            const Divider(),
+            Row(children: [
+              const Expanded(child: Text('Antrean')),
+              TextButton(onPressed: () => send('sound.queue', {'op': 'clear'}), child: const Text('Kosongkan')),
+            ]),
+            for (final (i, id) in queue.indexed)
+              ListTile(
+                dense: true,
+                title: Text(name(id)),
+                trailing: IconButton(
+                    tooltip: 'Keluarkan dari antrean',
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => send('sound.queue', {'op': 'remove', 'index': i})),
+              ),
+          ],
+        ];
+      },
+    );
+
+Widget _obsPanel(DeckClient client) => _Live(
+      client: client,
+      queries: const ['obs.status'],
+      build: (data, send) {
+        Widget big(String label, IconData icon, bool on, String action) => Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(5),
+                child: Material(
+                  color: on ? Colors.redAccent.withValues(alpha: 0.28) : frost(0.06),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(22),
+                      side: BorderSide(color: on ? Colors.redAccent : frost(0.12))),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => send(action, {'op': on ? 'stop' : 'start'}),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 22),
+                      child: Column(children: [
+                        Icon(icon, size: 34),
+                        const SizedBox(height: 8),
+                        Text(label),
+                        Text(on ? 'berjalan' : 'mati', style: TextStyle(fontSize: 12, color: frost(0.6))),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            );
+        return [
+          Row(children: [
+            big('Streaming', Icons.podcasts_rounded, data['streaming'] == true, 'obs.stream'),
+            big('Rekaman', Icons.fiber_manual_record_rounded, data['recording'] == true, 'obs.record'),
+          ]),
+          const SizedBox(height: 12),
+          const Text('Scene'),
+          Wrap(spacing: 8, children: [
+            for (final scene in data['scenes'] as List)
+              ChoiceChip(
+                  label: Text('$scene'),
+                  selected: scene == data['scene'],
+                  onSelected: (_) => send('obs.scene', {'name': scene})),
+          ]),
+          const SizedBox(height: 8),
+          const Text('Source di scene aktif'),
+          for (final s in data['sources'] as List)
+            SwitchListTile(
+                title: Text('${s['name']}'),
+                value: s['visible'] == true,
+                onChanged: (v) => send('obs.source', {'source': s['name'], 'visible': v})),
+          const Text('Audio'),
+          for (final i in data['inputs'] as List)
+            SwitchListTile(
+                title: Text('${i['name']}'),
+                subtitle: Text(i['muted'] == true ? 'dibisukan' : 'aktif'),
+                value: i['muted'] != true,
+                onChanged: (v) => send('obs.mute', {'input': i['name'], 'mute': !v})),
+        ];
+      },
+    );
 /// A volume slider that only sends when the finger lifts, to stay under the rate limit.
 class _Volume extends StatefulWidget {
   const _Volume({super.key, required this.name,required this.volume, required this.muted, required this.change});
@@ -137,153 +423,14 @@ class _VolumeState extends State<_Volume> {
   }
 }
 
-Widget audioScreen(DeckClient client) => _Live(
-      client: client,
-      title: 'Audio',
-      queries: const ['audio.get'],
-      build: (data, send) {
-        Widget volume(String name, Map<String, dynamic> state, Map<String, dynamic> target) => _Volume(
-              key: ValueKey(target.toString()),
-              name: name,
-              volume: state['volume'] as num,
-              muted: state['muted'] == true,
-              change: (change) => send('audio.set', {...target, ...change}),
-            );
-        Widget devices(String title, List<dynamic> list) {
-          final current = list.where((d) => d['default'] == true).firstOrNull;
-          return DropdownButtonFormField<String>(
-            key: ValueKey('$title${current?['id']}'),
-            initialValue: current?['id'] as String?,
-            isExpanded: true,
-            decoration: InputDecoration(labelText: title),
-            items: [
-              for (final d in list)
-                DropdownMenuItem(value: d['id'] as String, child: Text('${d['name']}', overflow: TextOverflow.ellipsis))
-            ],
-            onChanged: (id) => send('audio.device', {'id': id}),
-          );
-        }
-
-        return [
-          if (data['master'] != null)
-            volume('Volume utama', data['master'] as Map<String, dynamic>, {'target': 'master'}),
-          if (data['mic'] != null) volume('Mikrofon', data['mic'] as Map<String, dynamic>, {'target': 'mic'}),
-          devices('Keluaran', data['outputs'] as List),
-          devices('Masukan', data['inputs'] as List),
-          const SizedBox(height: 16),
-          const Text('Per aplikasi'),
-          for (final app in data['apps'] as List)
-            volume('${app['app']}', app as Map<String, dynamic>, {'target': 'app', 'app': app['app']}),
-        ];
-      },
-    );
-
-Widget soundScreen(DeckClient client) => _Live(
-      client: client,
-      title: 'Soundboard',
-      queries: const ['sound.list', 'sound.status'],
-      actions: (send) => [
-        IconButton(
-            tooltip: 'Jeda/lanjut semua',
-            icon: const Icon(Icons.pause_rounded),
-            onPressed: () => send('sound.pause')),
-        IconButton(
-            tooltip: 'Antrean berikutnya',
-            icon: const Icon(Icons.skip_next_rounded),
-            onPressed: () => send('sound.queue', {'op': 'next'})),
-        IconButton(
-            tooltip: 'Hentikan semua', icon: const Icon(Icons.stop_rounded), onPressed: () => send('sound.stop')),
-      ],
-      build: (data, send) {
-        final sounds = data['sounds'] as List;
-        String name(Object? id) => '${sounds.where((s) => s['id'] == id).firstOrNull?['name'] ?? id}';
-        final playing = {for (final p in data['playing'] as List) p['id']: p};
-        final queue = data['queue'] as List;
-        return [
-          if (sounds.isEmpty) const Text('Belum ada suara. Tambahkan di aplikasi PC, bagian Soundboard.'),
-          for (final s in sounds)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Glass(blur: false, child: ListTile(
-              leading: Icon(playing.containsKey(s['id']) ? Icons.graphic_eq_rounded : Icons.music_note_rounded),
-              title: Text('${s['name']}'),
-              subtitle: playing[s['id']]?['paused'] == true ? const Text('dijeda') : null,
-              onTap: () => send('sound.play', {'id': s['id'], 'mode': 'toggle'}),
-              trailing: Wrap(children: [
-                IconButton(
-                    tooltip: 'Ulang terus',
-                    icon: const Icon(Icons.repeat_rounded),
-                    onPressed: () => send('sound.play', {'id': s['id'], 'mode': 'loop'})),
-                IconButton(
-                    tooltip: 'Tambah ke antrean',
-                    icon: const Icon(Icons.playlist_add_rounded),
-                    onPressed: () => send('sound.queue', {'op': 'add', 'id': s['id']})),
-              ]),
-            )),
-            ),
-          if (queue.isNotEmpty) ...[
-            const Divider(),
-            Row(children: [
-              const Expanded(child: Text('Antrean')),
-              TextButton(onPressed: () => send('sound.queue', {'op': 'clear'}), child: const Text('Kosongkan')),
-            ]),
-            for (final (i, id) in queue.indexed)
-              ListTile(
-                dense: true,
-                title: Text(name(id)),
-                trailing: IconButton(
-                    tooltip: 'Keluarkan dari antrean',
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: () => send('sound.queue', {'op': 'remove', 'index': i})),
-              ),
-          ],
-        ];
-      },
-    );
-
-Widget obsScreen(DeckClient client) => _Live(
-      client: client,
-      title: 'OBS Studio',
-      queries: const ['obs.status'],
-      build: (data, send) => [
-        SwitchListTile(
-            title: const Text('Streaming'),
-            value: data['streaming'] == true,
-            onChanged: (v) => send('obs.stream', {'op': v ? 'start' : 'stop'})),
-        SwitchListTile(
-            title: const Text('Rekaman'),
-            value: data['recording'] == true,
-            onChanged: (v) => send('obs.record', {'op': v ? 'start' : 'stop'})),
-        const Text('Scene'),
-        Wrap(spacing: 8, children: [
-          for (final scene in data['scenes'] as List)
-            ChoiceChip(
-                label: Text('$scene'),
-                selected: scene == data['scene'],
-                onSelected: (_) => send('obs.scene', {'name': scene})),
-        ]),
-        const SizedBox(height: 8),
-        const Text('Source di scene aktif'),
-        for (final s in data['sources'] as List)
-          SwitchListTile(
-              title: Text('${s['name']}'),
-              value: s['visible'] == true,
-              onChanged: (v) => send('obs.source', {'source': s['name'], 'visible': v})),
-        const Text('Audio'),
-        for (final i in data['inputs'] as List)
-          SwitchListTile(
-              title: Text('${i['name']}'),
-              subtitle: Text(i['muted'] == true ? 'dibisukan' : 'aktif'),
-              value: i['muted'] != true,
-              onChanged: (v) => send('obs.mute', {'input': i['name'], 'mute': !v})),
-      ],
-    );
-
 /// Drag to move the pointer, tap to click. Movement is batched to a few messages a second.
 class Trackpad extends StatefulWidget {
-  const Trackpad({super.key, required this.client});
+  const Trackpad({super.key, required this.client, this.embedded = false});
 
   final DeckClient client;
+
+  /// True when it is a deck page rather than a screen of its own.
+  final bool embedded;
 
   @override
   State<Trackpad> createState() => _TrackpadState();
@@ -321,35 +468,32 @@ class _TrackpadState extends State<Trackpad> {
             child: FilledButton.tonal(onPressed: () => _send(action, args), child: Text(label)),
           ),
         );
-    return Scaffold(
-      appBar: AppBar(title: const Text('Trackpad')),
-      body: SafeArea(
-        child: Column(children: [
-          Expanded(
-            child: GestureDetector(
-              onPanUpdate: (d) => _pending += d.delta * 1.6,
-              onTap: () => _send('mouse.click', {'button': 'left'}),
-              child: Container(
-                margin: const EdgeInsets.all(8),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                    color: frost(0.05),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: frost(0.12))),
-                child: const Text('Geser untuk menggerakkan, ketuk untuk klik'),
-              ),
-            ),
+    final pad = Column(children: [
+      Expanded(
+        child: GestureDetector(
+          onPanUpdate: (d) => _pending += d.delta * 1.6,
+          onTap: () => _send('mouse.click', {'button': 'left'}),
+          child: Container(
+            margin: const EdgeInsets.all(8),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+                color: frost(0.05),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: frost(0.12))),
+            child: const Text('Geser untuk menggerakkan, ketuk untuk klik', textAlign: TextAlign.center),
           ),
-          Row(children: [
-            button('Klik kiri', 'mouse.click', {'button': 'left'}),
-            button('Klik kanan', 'mouse.click', {'button': 'right'}),
-          ]),
-          Row(children: [
-            button('Gulir naik', 'mouse.scroll', {'steps': 3}),
-            button('Gulir turun', 'mouse.scroll', {'steps': -3}),
-          ]),
-        ]),
+        ),
       ),
-    );
+      Row(children: [
+        button('Klik kiri', 'mouse.click', {'button': 'left'}),
+        button('Klik kanan', 'mouse.click', {'button': 'right'}),
+      ]),
+      Row(children: [
+        button('Gulir naik', 'mouse.scroll', {'steps': 3}),
+        button('Gulir turun', 'mouse.scroll', {'steps': -3}),
+      ]),
+    ]);
+    if (widget.embedded) return pad;
+    return Scaffold(appBar: AppBar(title: const Text('Trackpad')), body: SafeArea(child: pad));
   }
 }

@@ -4,7 +4,7 @@ HP Android sebagai control deck untuk PC Windows. Spesifikasi: `../Jevallene_Dec
 
 ## Pakai
 
-1. PC: keluar dari versi lama lewat tray, lalu jalankan `dist/JevalleneDeck-0.2.exe`. Saat Windows Firewall bertanya, izinkan untuk jenis jaringan yang sedang aktif (sebaiknya jaringan rumah diset Private, lalu izinkan Private saja).
+1. PC: keluar dari versi lama lewat tray, lalu jalankan `dist/JevalleneDeck-0.3.exe`. Saat Windows Firewall bertanya, izinkan untuk jenis jaringan yang sedang aktif (sebaiknya jaringan rumah diset Private, lalu izinkan Private saja).
 2. HP: pasang `dist/JevalleneDeck-arm64.apk` (satu Wi-Fi dengan PC).
 3. Di PC tekan **Tampilkan QR**, di HP tekan **Pindai QR**.
 4. Tambah aplikasi/folder/URL di bagian "Yang boleh dibuka dari HP" agar bisa dijadikan tombol.
@@ -24,15 +24,23 @@ otomatis, IP manual, banyak halaman, system tray.
 - Spotify lewat kontrol media Windows. Discord lewat keybind global (samakan dengan tombol).
 - Profil manual/otomatis, ikon gambar sendiri.
 - Di PC: izin per perangkat, log aktivitas, backup/restore (ke `Documents\Jevallene Deck`).
+- Ketik teks otomatis; kunci, tidurkan, restart, atau matikan PC. Izin **Daya** mati secara bawaan: centang per HP
+  di "Perangkat tepercaya".
+- Tombol hidup: status bisu/streaming/rekam, CPU, RAM, judul lagu, jam, timer, stopwatch, hitungan.
+- Tombol dua keadaan (toggle), kenop volume (geser naik/turun), tombol pindah profil, dan daftar tombol siap pakai.
+- Tampilan gaya kaca (glass) di HP dan PC.
 
 Tampilan deck seperti Stream Deck: grid tetap 3×2 / 5×3 / 8×4 (dibalik saat HP tegak) dengan slot kosong,
 ikon dan warna per tombol, efek tekan dengan tanda berhasil/gagal, folder dengan tombol Kembali,
 layar penuh dan tetap menyala.
 
-- Ketuk slot kosong: buat tombol.
+- Ketuk slot kosong: pilih tombol siap pakai atau buat sendiri.
 - Tahan lalu lepas di tempat: Ubah, Duplikat, Hapus.
 - Tahan lalu seret: pindah (tukar bila slot sudah terisi).
-- Geser kiri/kanan: ganti halaman. Menu titik tiga: halaman dan ukuran grid.
+- Panah di samping judul atau geser kiri/kanan: ganti halaman (di halaman Trackpad hanya panah).
+- Tiap halaman punya jenis: Tombol (grid), Microphone, Audio, Media, Soundboard, OBS Studio, Trackpad. Tambah halaman
+  lewat ikon pengaturan.
+ Ikon pengaturan di kanan atas: profil, mode ubah, halaman, ukuran grid.
 
 ## Belum ada
 

@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 const accent = Color(0xFF9DB8FF);
 const lit = Color(0xFF7CF5C4);
 const _base = Color(0xFF0A0D14);
-const _sheet = Color(0xEB151A26);
+const _sheet = Color(0xF8151A26);
 
 Color frost(double opacity) => Colors.white.withValues(alpha: opacity);
 
