@@ -285,7 +285,9 @@ impl Agent {
             "apps.list" => {
                 let apps = store().apps().map_err(|e| e.to_string())?;
                 // Paths stay on the PC.
-                Ok(json!({ "apps": apps.iter().map(|a| json!({"id": a.id, "name": a.name})).collect::<Vec<_>>() }))
+                Ok(json!({ "apps": apps.iter()
+                    .map(|a| json!({"id": a.id, "name": a.name, "icon": crate::icons::of(&a.path)}))
+                    .collect::<Vec<_>>() }))
             }
             "deck.get" => {
                 let deck = store().deck().and_then(|d| serde_json::from_str::<Value>(&d).ok());

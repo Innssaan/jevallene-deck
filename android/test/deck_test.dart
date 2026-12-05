@@ -22,6 +22,22 @@ void main() {
     expect(again.pages.any((p) => p.kind == 'obs'), isFalse);
   });
 
+  test('keys saved with a look-alike icon get the right one, a chosen icon stays', () {
+    Map<String, dynamic> key(String label, String keys, String icon) =>
+        {'label': label, 'action': 'key', 'args': {'keys': keys}, 'color': 0, 'icon': icon};
+    final deck = Deck.fromJson({
+      'v': 3,
+      'pages': [
+        {
+          'id': 'a',
+          'name': 'a',
+          'buttons': [key('Acak', 'ctrl+s', 'refresh'), key('Ulangi', 'ctrl+y', 'redo'), key('Deafen', 'ctrl+shift+d', 'star')]
+        }
+      ]
+    });
+    expect([for (final b in deck.pages.first.buttons) b.icon], ['shuffle', 'redo', 'star']);
+  });
+
   test('a layout saved before slots existed keeps every button, in order', () {
     final deck = Deck.fromJson({
       'pages': [

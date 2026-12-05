@@ -94,6 +94,7 @@ class _ButtonEditorState extends State<ButtonEditor> {
         width: 360,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(controller: _label, decoration: const InputDecoration(labelText: 'Label')),
+          const SizedBox(height: 16),
           DropdownButtonFormField<String>(
             initialValue: _action,
             isExpanded: true,
@@ -105,7 +106,6 @@ class _ButtonEditorState extends State<ButtonEditor> {
               _problem = null;
             }),
           ),
-          const SizedBox(height: 8),
           ActionForm(key: ValueKey(_action), action: _action, args: _args, catalog: widget.catalog),
           if (_action == 'macro.run')
             OutlinedButton(

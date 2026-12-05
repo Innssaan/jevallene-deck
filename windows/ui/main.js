@@ -150,5 +150,15 @@ $("add").onsubmit = async (event) => {
   }
 };
 
+// Picking a shortcut only fills the form; "Tambah" still decides what the phone may open.
+invoke("desktop_shortcuts").then((found) => $("desktop").append(...found.map(([name, path]) => new Option(name, path))), fail);
+$("desktop").onchange = () => {
+  const picked = $("desktop").selectedOptions[0];
+  if (!picked.value) return;
+  $("name").value = picked.text;
+  $("path").value = picked.value;
+  $("desktop").value = "";
+};
+
 refresh().catch(fail);
 setInterval(() => refresh().catch(fail), 3000);

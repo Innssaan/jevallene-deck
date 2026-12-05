@@ -11,7 +11,7 @@ Tanda [x] = kode selesai, belum tentu teruji di perangkat asli.
 - [x] 6. Integrasi: OBS (obs-websocket v5), Spotify (kontrol media Windows), Discord (keybind global; tidak ada API publik)
 - [x] 7. Tutup aplikasi, izin per perangkat, layar audit log, backup/restore dan import/export
 - [x] 8. Penemuan PC otomatis (mDNS)
-- [x] 9. Ikon dari gambar sendiri
+- [x] 9. Ikon dari gambar sendiri; tombol buka/tutup aplikasi memakai logo asli aplikasinya dari PC
 - [x] 10. Ketik teks, daya PC (izin mati secara bawaan), CPU/RAM
 - [x] 11. Tombol hidup, toggle, kenop, widget waktu, status media, daftar tombol siap pakai
 - [x] 12. UI gaya kaca di HP dan PC

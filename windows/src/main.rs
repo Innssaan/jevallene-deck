@@ -186,6 +186,13 @@ fn add_app(app: State<App>, name: String, path: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn desktop_shortcuts(handle: tauri::AppHandle) -> Vec<(String, String)> {
+    let mut folders: Vec<_> = handle.path().desktop_dir().into_iter().collect();
+    folders.extend(std::env::var_os("PUBLIC").map(|p| Path::new(&p).join("Desktop")));
+    jevallene_agent::icons::shortcuts(&folders)
+}
+
+#[tauri::command]
 fn remove_app(app: State<App>, id: String) -> Result<(), String> {
     app.agent.store.lock().unwrap().remove_app(&id).map_err(|e| e.to_string())
 }
@@ -226,7 +233,7 @@ fn show(app: &tauri::AppHandle) {
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
-            overview, pair_offer, revoke, add_app, remove_app, set_permission, add_sound, update_sound, remove_sound,
+            overview, pair_offer, revoke, add_app, desktop_shortcuts, remove_app, set_permission, add_sound, update_sound, remove_sound,
             set_options, set_obs, audit_log, export_backup, import_backup
         ])
         .setup(|app| {

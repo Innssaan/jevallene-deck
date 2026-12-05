@@ -47,6 +47,7 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
   Timer? _tick;
   var _polling = false;
   final _state = <String, Map<String, dynamic>>{};
+  var _appIcons = <String, String>{}; // appId: picture from the PC
   final _retryAfter = <String, DateTime>{};
   // Keyed by the button itself: timers and counters start over when the deck is reloaded.
   final _runtime = <DeckButton, KeyRuntime>{};
@@ -172,9 +173,28 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
       final raw = (await _client.command('deck.get'))['deck'];
       final library = Library.fromJson(raw as Map<String, dynamic>?);
       if (mounted) setState(() => _library = library);
+      await _loadIcons();
     } catch (e) {
       _say('Gagal memuat deck: $e');
     }
+  }
+
+  /// Only decoration, so a PC that cannot answer leaves the plain icons in place.
+  Future<void> _loadIcons() async {
+    try {
+      final apps = (await _client.command('apps.list'))['apps'] as List;
+      if (!mounted) return;
+      setState(() => _appIcons = {
+            for (final a in apps)
+              if (a['icon'] != null) a['id'] as String: a['icon'] as String,
+          });
+    } catch (_) {}
+  }
+
+  String _iconOf(DeckButton button) {
+    if (button.icon.isNotEmpty) return button.icon;
+    final app = button.action == 'launch' || button.action == 'app.close' ? _appIcons[button.args['appId']] : null;
+    return app ?? defaultIcon(button.action);
   }
 
   DeckPage get _current =>
@@ -353,6 +373,7 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
     } catch (e) {
       return _say('Gagal mengambil daftar dari PC: $e');
     }
+    unawaited(_loadIcons()); // an app may just have been added on the PC
     if (!mounted) return;
     final page = _current;
     final result = await showDialog<DeckButton>(
@@ -713,7 +734,7 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
           active: seen.active,
           value: seen.value,
           onDial: button.action == 'dial' && !_editing ? (direction) => _dial(button, direction) : null,
-          icon: button.icon.isEmpty ? defaultIcon(button.action) : button.icon,
+          icon: _iconOf(button),
           color: button.color,
           onPressed: () => _press(button),
           onHold: holds ? (down) => _hold(button, down) : null,

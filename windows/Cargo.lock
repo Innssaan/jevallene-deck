@@ -1854,6 +1854,7 @@ dependencies = [
  "getrandom 0.4.3",
  "local-ip-address",
  "mdns-sd",
+ "png",
  "qrcode",
  "rcgen",
  "rodio",

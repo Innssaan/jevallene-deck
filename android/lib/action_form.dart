@@ -97,7 +97,7 @@ class _ActionFormState extends State<ActionForm> {
   Widget build(BuildContext context) {
     final spec = buttonActions[widget.action] ?? macroActions[widget.action];
     return Column(mainAxisSize: MainAxisSize.min, children: [
-      for (final f in spec?.$2 ?? const <Field>[]) KeyedSubtree(key: ValueKey(f.name), child: _field(f)),
+      for (final f in spec?.$2 ?? const <Field>[]) Padding(key: ValueKey(f.name), padding: const EdgeInsets.only(top: 12), child: _field(f)),
     ]);
   }
 }

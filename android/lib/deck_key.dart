@@ -29,6 +29,16 @@ const deckIcons = <String, IconData>{
   'sleep': Icons.bedtime_rounded, 'text': Icons.text_fields_rounded, 'chip': Icons.memory_rounded,
   'tab': Icons.tab_rounded, 'refresh': Icons.refresh_rounded, 'toggle': Icons.toggle_on_rounded,
   'profile': Icons.layers_rounded,
+  'mic_off': Icons.mic_off_rounded, 'talk': Icons.record_voice_over_rounded,
+  'deafen': Icons.headset_off_rounded, 'up': Icons.keyboard_arrow_up_rounded,
+  'down': Icons.keyboard_arrow_down_rounded, 'left': Icons.arrow_back_ios_new_rounded,
+  'right': Icons.arrow_forward_ios_rounded, 'replay10': Icons.replay_10_rounded,
+  'forward10': Icons.forward_10_rounded, 'shuffle': Icons.shuffle_rounded, 'repeat': Icons.repeat_rounded,
+  'heart': Icons.favorite_rounded, 'fullscreen': Icons.fullscreen_rounded, 'theater': Icons.crop_16_9_rounded,
+  'pip': Icons.picture_in_picture_alt_rounded, 'minimize': Icons.minimize_rounded,
+  'slower': Icons.fast_rewind_rounded, 'faster': Icons.fast_forward_rounded,
+  'zoom_in': Icons.zoom_in_rounded, 'zoom_out': Icons.zoom_out_rounded,
+  'hand': Icons.back_hand_rounded, 'share': Icons.screen_share_rounded, 'call_end': Icons.call_end_rounded,
 };
 
 String defaultIcon(String action) => switch (action) {
@@ -220,12 +230,14 @@ class _DeckKeyState extends State<DeckKey> {
                         ),
                       SizedBox(height: side * 0.04),
                       Text(widget.label,
-                          maxLines: 1,
+                          maxLines: 2,
+                          textAlign: TextAlign.center,
                           overflow: TextOverflow.ellipsis,
                           textScaler: TextScaler.noScaling,
                           style: TextStyle(
                               color: Colors.white,
-                              fontSize: (side * 0.13).clamp(9, 18),
+                              height: 1.15,
+                              fontSize: (side * 0.12).clamp(9, 17),
                               fontWeight: FontWeight.w500)),
                     ]),
                   ),

@@ -54,6 +54,25 @@ List<DeckPage> _starterAppPages() => [
       for (final name in appPages.take(3)) DeckPage('app-${name.toLowerCase()}', name, presets()[name]!),
     ];
 
+/// The look-alike icons earlier builds gave some preset keys. An icon the user changed is left alone.
+const _oldIcons = {
+  'Ke monitor kiri': 'previous', 'Ke monitor kanan': 'next', 'Tempel kiri': 'window', 'Tempel kanan': 'window',
+  'Maksimalkan': 'window', 'Minimalkan': 'window', 'Desktop kiri': 'previous', 'Desktop kanan': 'next',
+  'Perbesar': 'search', 'Perkecil': 'search', 'Layar penuh': 'window', 'Bisu mic': 'mic', 'Tahan bicara (F13)': 'mic',
+  'Deafen': 'mute', 'Channel atas': 'previous', 'Channel bawah': 'next', 'Suka lagu': 'star', 'Acak': 'refresh',
+  'Ulangi': 'redo', 'Mundur 10 dtk': 'previous', 'Maju 10 dtk': 'next', 'Mode teater': 'desktop', 'Layar mini': 'tab',
+  'Lebih lambat': 'undo', 'Lebih cepat': 'redo', 'Bagikan layar': 'desktop', 'Angkat tangan': 'star', 'Keluar': 'close',
+};
+
+void _freshIcons(List<DeckPage> pages) {
+  final fresh = [for (final group in presets().values) ...group];
+  for (final b in [for (final p in pages) ...p.buttons]) {
+    if (b.icon != _oldIcons[b.label]) continue;
+    final same = fresh.where((f) => f.label == b.label && f.args.toString() == b.args.toString()).firstOrNull;
+    if (same != null) b.icon = same.icon;
+  }
+}
+
 class DeckPage {
   final String id;
   String name;
@@ -123,6 +142,7 @@ class Deck {
     final version = j['v'] as int? ?? 1;
     if (version < 2) pages.addAll(_panelPages());
     if (version < 3) pages.addAll(_starterAppPages());
+    if (version < 4) _freshIcons(pages);
     final layout = j['layout'];
     return Deck(pages, layout: layouts.containsKey(layout) ? layout as String : '5x3');
   }
@@ -144,7 +164,7 @@ class Deck {
       ]);
 
   Map<String, dynamic> toJson() =>
-      {'v': 3, 'layout': layout, 'pages': [for (final p in pages) p.toJson()]};
+      {'v': 4, 'layout': layout, 'pages': [for (final p in pages) p.toJson()]};
 
   Iterable<DeckPage> get topPages => pages.where((p) => p.parent == null);
 

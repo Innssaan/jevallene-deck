@@ -67,7 +67,7 @@ to an address whose certificate matches the pinned fingerprint.
 | `system.power` | `{"op": "lock" / "sleep" / "shutdown" / "restart" / "cancel"}`; shutdown and restart wait 10 s | |
 | `system.status` | | `{"cpu", "ram"}` in percent |
 | `launch`, `app.close` | `{"appId"}` from `apps.list`, never a path | |
-| `apps.list` | | `{"apps": [{"id", "name"}]}` |
+| `apps.list` | | `{"apps": [{"id", "name", "icon": "data:<base64 PNG>" or null}]}` |
 | `deck.get` | | `{"deck": object or null}` |
 | `deck.set` | `{"deck": {"profiles": [...]}}` (or legacy `{"pages": [...]}`) | |
 | `status` | | `{"app": active program, "macros": running, "macroError"}` |
