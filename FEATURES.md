@@ -15,7 +15,14 @@ Tanda [x] = kode selesai, belum tentu teruji di perangkat asli.
 - [x] 10. Ketik teks, daya PC (izin mati secara bawaan), CPU/RAM
 - [x] 11. Tombol hidup, toggle, kenop, widget waktu, status media, daftar tombol siap pakai
 - [x] 12. UI gaya kaca di HP dan PC
+- [x] 14. Tombol acak, ketuk dua kali dan tahan per tombol, halaman berikut/sebelum, redupkan layar HP, tombol
+  jendela/monitor, tanda baca di shortcut, tambah satu folder suara sekaligus
 - [x] 13. Halaman berjenis (Microphone, Audio, Media, Soundboard, OBS, Trackpad) dengan judul, panah, dan titik
+
+## Dibandingkan Stream Deck (belum ada)
+
+Plugin dan Marketplace (ribuan integrasi pihak ketiga), tombol yang disematkan di semua halaman, tanda aplikasi
+sedang berjalan, roda aksi, kecerahan layar HP, bagikan satu profil/tombol sebagai file.
 
 ## Belum diuji di perangkat asli
 

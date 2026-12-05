@@ -242,6 +242,23 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
           _switchedBy = null;
         });
         return null;
+      case 'random':
+        final steps = button.args['steps'] as List;
+        return _fresh(_run(button.label, 'macro.run', {'steps': [steps[Random().nextInt(steps.length)]]}));
+      case 'page.step':
+        _turn(button.args['direction'] as int);
+        return null;
+      case 'screen.off':
+        // Black until tapped: the phone stays connected and an OLED panel draws almost nothing.
+        await showGeneralDialog<void>(
+          context: context,
+          barrierColor: Colors.black,
+          pageBuilder: (context, _, _) => GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => Navigator.pop(context),
+              child: const SizedBox.expand()),
+        );
+        return null;
       case 'clock' || 'monitor':
         return null;
       case 'timer' || 'stopwatch':
@@ -294,6 +311,16 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
     final entry = audioTarget(button.args, _state['audio.get']);
     if (entry != null) setState(() => entry['volume'] = ((entry['volume'] as int) + direction * step).clamp(0, 100));
     await _run(button.label, 'audio.set', {..._dialTarget(button), 'delta': direction * step});
+  }
+
+  /// The double-tap or press-and-hold macro of a key, or null if it has none.
+  Future<bool?> Function()? _extra(DeckButton button, String gesture) {
+    final steps = button.alt[gesture] as List?;
+    if (_editing || steps == null || steps.isEmpty) return null;
+    return () {
+      HapticFeedback.heavyImpact();
+      return _fresh(_run(button.label, 'macro.run', {'steps': steps}));
+    };
   }
 
   void _hold(DeckButton button, bool down) {
@@ -687,8 +714,11 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
           color: button.color,
           onPressed: () => _press(button),
           onHold: holds ? (down) => _hold(button, down) : null,
+          onDouble: _extra(button, 'double'),
+          onLong: _extra(button, 'long'),
         );
-        if (holds) return key;
+        // A key with its own long press cannot also be dragged; edit mode brings dragging back.
+        if (holds || _extra(button, 'long') != null) return key;
         return Semantics(
           onLongPress: () => _buttonMenu(button),
           child: LongPressDraggable<DeckButton>(

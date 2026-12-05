@@ -59,6 +59,9 @@ String defaultIcon(String action) => switch (action) {
       'timer' || 'stopwatch' => 'timer',
       'counter' => 'star',
       'profile' => 'profile',
+      'random' => 'star',
+      'page.step' => 'next',
+      'screen.off' => 'sleep',
       _ => 'page',
     };
 
@@ -71,12 +74,17 @@ class DeckKey extends StatefulWidget {
     required this.onPressed,
     this.onHold,
     this.onDial,
+    this.onDouble,
+    this.onLong,
     this.active = false,
     this.value,
   });
 
   /// When set, dragging up or down turns the key like a knob: +1 or -1 per notch.
   final void Function(int direction)? onDial;
+
+  /// Extra gestures. Setting [onDouble] delays a single tap until it is clear no second one follows.
+  final Future<bool?> Function()? onDouble, onLong;
 
   /// Lights the key up (muted, recording, running).
   final bool active;
@@ -129,9 +137,12 @@ class _DeckKeyState extends State<DeckKey> {
   }
 
   Future<void> _tap() async {
-    if (widget.onHold != null) return;
+    if (widget.onHold == null) await _fire(widget.onPressed);
+  }
+
+  Future<void> _fire(Future<bool?> Function() act) async {
     final press = ++_press;
-    final ok = await widget.onPressed();
+    final ok = await act();
     if (!mounted || ok == null || press != _press) return;
     setState(() => _result = ok);
     await Future<void>.delayed(const Duration(milliseconds: 600));
@@ -150,6 +161,7 @@ class _DeckKeyState extends State<DeckKey> {
       onDecrease: widget.onDial == null ? null : () => widget.onDial!(-1),
       excludeSemantics: true,
       onTap: _tap,
+      onLongPress: widget.onLong == null ? null : () => _fire(widget.onLong!),
       child: Listener(
         onPointerDown: widget.onHold == null ? null : (_) => _hold(true),
         onPointerUp: widget.onHold == null ? null : (_) => _hold(false),
@@ -187,6 +199,8 @@ class _DeckKeyState extends State<DeckKey> {
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: _tap,
+                onDoubleTap: widget.onDouble == null ? null : () => _fire(widget.onDouble!),
+                onLongPress: widget.onLong == null ? null : () => _fire(widget.onLong!),
                 onHighlightChanged: (down) {
                   if (widget.onHold == null) setState(() => _down = down);
                 },

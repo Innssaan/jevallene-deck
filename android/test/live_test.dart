@@ -53,8 +53,21 @@ void main() {
     }
   });
 
+  test('double tap and hold macros survive saving and copying', () {
+    final extra = {
+      'long': [
+        {'action': 'key', 'args': {'keys': 'a'}}
+      ]
+    };
+    final key = DeckButton('x', 'key', {'keys': 'a'}, alt: extra);
+    expect(DeckButton.fromJson(key.toJson()).alt, extra);
+    expect(key.copy().alt, extra);
+    expect(button('key').toJson().containsKey('alt'), isFalse);
+    expect(missing('random', {}), isNotNull);
+  });
+
   test('phone-only keys cannot be put inside a macro', () {
-    for (final id in ['toggle', 'dial', 'profile', 'monitor', 'nowplaying', ...widgetActions]) {
+    for (final id in ['toggle', 'dial', 'profile', 'monitor', 'nowplaying', 'random', 'page.step', 'screen.off', ...widgetActions]) {
       expect(macroActions, isNot(contains(id)), reason: id);
     }
     expect(macroActions.keys, containsAll(['text.type', 'system.power']));

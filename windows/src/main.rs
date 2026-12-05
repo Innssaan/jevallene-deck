@@ -85,11 +85,28 @@ fn set_permission(app: State<App>, id: String, permission: String, allowed: bool
 #[tauri::command]
 fn add_sound(app: State<App>, name: String, path: String) -> Result<(), String> {
     let (name, path) = (name.trim(), path.trim().trim_matches('"'));
-    if name.is_empty() || !Path::new(path).is_absolute() {
-        return Err("Isi nama dan path lengkap file suara.".into());
+    let target = Path::new(path);
+    if !target.is_absolute() {
+        return Err("Isi path lengkap file suara atau folder.".into());
     }
-    sound::probe(path)?;
-    text(app.agent.store.lock().unwrap().add_sound(name, path))
+    let stem = |file: &Path| file.file_stem().and_then(|s| s.to_str()).unwrap_or("suara").to_string();
+    if !target.is_dir() {
+        sound::probe(path)?;
+        let name = if name.is_empty() { stem(target) } else { name.to_string() };
+        return text(app.agent.store.lock().unwrap().add_sound(&name, path));
+    }
+    // A folder: take every audio file that is not on the board yet; unreadable ones are skipped.
+    let known: Vec<String> = app.agent.store.lock().unwrap().sounds().map_err(|e| e.to_string())?.into_iter().map(|s| s.path).collect();
+    let mut added = 0;
+    for file in sound::files_in(target)? {
+        let Some(path) = file.to_str() else { continue };
+        if known.iter().any(|k| k == path) || sound::probe(path).is_err() {
+            continue;
+        }
+        text(app.agent.store.lock().unwrap().add_sound(&stem(&file), path))?;
+        added += 1;
+    }
+    if added == 0 { Err("Tidak ada file suara baru di folder itu.".into()) } else { Ok(()) }
 }
 
 #[tauri::command]

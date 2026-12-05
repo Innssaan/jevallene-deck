@@ -140,6 +140,12 @@ const buttonActions = <String, (String, List<Field>)>{
   'stopwatch': ('Stopwatch', []),
   'counter': ('Penghitung', []),
   'profile': ('Ganti profil', [Field('profile', 'Profil', 'profile')]),
+  'random': ('Acak: pilih satu langkah', []),
+  'page.step': (
+    'Halaman berikut/sebelum',
+    [Field('direction', 'Arah', 'choice', options: {1: 'Berikutnya', -1: 'Sebelumnya'}, initial: 1)]
+  ),
+  'screen.off': ('Redupkan layar HP', []),
   'folder': ('Folder', []),
   'page': ('Pindah halaman', [Field('page', 'Halaman', 'page')]),
 };
@@ -162,7 +168,7 @@ const _controls = <String, (String, List<Field>)>{
 
 const _notInMacro = {
   'trackpad', 'folder', 'page', 'macro.run', 'macro.stop', 'toggle', 'dial', 'nowplaying', 'monitor', 'clock', //
-  'timer', 'stopwatch', 'counter', 'profile',
+  'timer', 'stopwatch', 'counter', 'profile', 'random', 'page.step', 'screen.off',
 };
 
 final macroActions = <String, (String, List<Field>)>{
@@ -192,6 +198,7 @@ String? missing(String action, Map<String, dynamic> args) {
   if (action == 'sound.queue' && args['op'] == 'add' && args['id'] == null) return 'Pilih suaranya.';
   if (action == 'if' && args['app'] == null && args['var'] == null) return 'Isi program aktif atau variabel.';
   if (action == 'macro.run' && (args['steps'] as List? ?? const []).isEmpty) return 'Tambahkan langkah macro.';
+  if (action == 'random' && (args['steps'] as List? ?? const []).isEmpty) return 'Tambahkan pilihan langkahnya.';
   if (action == 'toggle' && ['on', 'off'].any((k) => (args[k] as List? ?? const []).isEmpty)) {
     return 'Isi langkah untuk kedua keadaan.';
   }

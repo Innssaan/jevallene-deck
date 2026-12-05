@@ -262,6 +262,20 @@ fn open_file(path: &str) -> Result<File> {
 }
 
 /// Whether the file can be played, checked when it is added so a bad file fails on the PC.
+/// The audio files directly inside a folder, by name.
+pub fn files_in(dir: &std::path::Path) -> Result<Vec<std::path::PathBuf>> {
+    let mut files: Vec<_> = std::fs::read_dir(dir)
+        .map_err(|e| e.to_string())?
+        .filter_map(|entry| Some(entry.ok()?.path()))
+        .filter(|path| {
+            let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+            path.is_file() && ["mp3", "wav", "ogg", "flac", "m4a"].contains(&extension.as_str())
+        })
+        .collect();
+    files.sort();
+    Ok(files)
+}
+
 pub fn probe(path: &str) -> Result<()> {
     Decoder::new(BufReader::new(open_file(path)?)).map(|_| ()).map_err(|e| format!("not a supported audio file: {e}"))
 }
@@ -423,6 +437,14 @@ mod tests {
     // Decoding only, no device: a test must never make noise on the user's PC.
     #[test]
     fn probe_accepts_wav_and_rejects_text() {
+        let folder = std::env::temp_dir().join(format!("jv-{}", crate::store::random_hex(8)));
+        std::fs::create_dir_all(folder.join("sub.mp3")).unwrap();
+        for file in ["b.WAV", "a.mp3", "notes.txt"] {
+            std::fs::write(folder.join(file), b"x").unwrap();
+        }
+        let found: Vec<_> = files_in(&folder).unwrap().iter().map(|p| p.file_name().unwrap().to_owned()).collect();
+        assert_eq!(found, ["a.mp3", "b.WAV"]);
+        std::fs::remove_dir_all(&folder).unwrap();
         let dir = std::env::temp_dir();
         let name = crate::store::random_hex(8);
         let (wav, text) = (dir.join(format!("{name}.wav")), dir.join(format!("{name}.mp3")));

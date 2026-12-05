@@ -11,19 +11,25 @@ class DeckButton {
   int color, slot;
   Map<String, dynamic> args;
 
+  /// Extra macros on the same key: 'double' (two taps) and 'long' (press and hold).
+  Map<String, dynamic> alt;
+
   DeckButton(this.label, this.action, this.args,
-      {this.color = 0xFF2A2D33, this.icon = '', this.slot = -1});
+      {this.color = 0xFF2A2D33, this.icon = '', this.slot = -1, Map<String, dynamic>? alt})
+      : alt = alt ?? {};
 
   factory DeckButton.fromJson(Map<String, dynamic> j) => DeckButton(
       j['label'] as String, j['action'] as String, Map<String, dynamic>.from(j['args'] as Map),
-      color: j['color'] as int, icon: j['icon'] as String? ?? '', slot: j['slot'] as int? ?? -1);
+      color: j['color'] as int, icon: j['icon'] as String? ?? '', slot: j['slot'] as int? ?? -1,
+      alt: Map<String, dynamic>.from(j['alt'] as Map? ?? const {}));
 
   Map<String, dynamic> toJson() => {
         'label': label, 'action': action, 'args': args, 'color': color, 'icon': icon, 'slot': slot,
+        if (alt.isNotEmpty) 'alt': alt,
       };
 
   DeckButton copy() =>
-      DeckButton(label, action, Map.of(args), color: color, icon: icon);
+      DeckButton(label, action, Map.of(args), color: color, icon: icon, alt: Map.of(alt));
 }
 
 /// What a page is made of. Only 'grid' holds buttons; the others are live control panels.

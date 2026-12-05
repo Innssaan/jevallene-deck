@@ -4,7 +4,7 @@ HP Android sebagai control deck untuk PC Windows. Spesifikasi: `../Jevallene_Dec
 
 ## Pakai
 
-1. PC: keluar dari versi lama lewat tray, lalu jalankan `dist/JevalleneDeck-0.3.exe`. Saat Windows Firewall bertanya, izinkan untuk jenis jaringan yang sedang aktif (sebaiknya jaringan rumah diset Private, lalu izinkan Private saja).
+1. PC: keluar dari versi lama lewat tray, lalu jalankan `dist/JevalleneDeck-0.4.exe`. Saat Windows Firewall bertanya, izinkan untuk jenis jaringan yang sedang aktif (sebaiknya jaringan rumah diset Private, lalu izinkan Private saja).
 2. HP: pasang `dist/JevalleneDeck-arm64.apk` (satu Wi-Fi dengan PC).
 3. Di PC tekan **Tampilkan QR**, di HP tekan **Pindai QR**.
 4. Tambah aplikasi/folder/URL di bagian "Yang boleh dibuka dari HP" agar bisa dijadikan tombol.
@@ -29,6 +29,11 @@ otomatis, IP manual, banyak halaman, system tray.
 - Tombol hidup: status bisu/streaming/rekam, CPU, RAM, judul lagu, jam, timer, stopwatch, hitungan.
 - Tombol dua keadaan (toggle), kenop volume (geser naik/turun), tombol pindah profil, dan daftar tombol siap pakai.
 - Tampilan gaya kaca (glass) di HP dan PC.
+- Satu tombol bisa punya aksi tambahan saat diketuk dua kali dan saat ditahan (atur di Ubah tombol; kalau sudah
+  punya aksi tahan, ubah tombolnya lewat Mode ubah).
+- Tombol acak, halaman berikut/sebelum, redupkan layar HP, tombol pindah jendela antar monitor.
+- Shortcut mengenali tanda baca `- = , . ; / [ ] \ '` dan backtick.
+- Soundboard: isi path sebuah folder untuk memasukkan semua suara di dalamnya sekaligus.
 
 Tampilan deck seperti Stream Deck: grid tetap 3×2 / 5×3 / 8×4 (dibalik saat HP tegak) dengan slot kosong,
 ikon dan warna per tombol, efek tekan dengan tanda berhasil/gagal, folder dengan tombol Kembali,

@@ -48,6 +48,17 @@ pub fn parse_keys(combo: &str) -> Result<Vec<u16>, String> {
                 "volumeup" => VK_VOLUME_UP,
                 "volumedown" => VK_VOLUME_DOWN,
                 "mute" => VK_VOLUME_MUTE,
+                "-" => VK_OEM_MINUS,
+                "=" => VK_OEM_PLUS,
+                "," => VK_OEM_COMMA,
+                "." => VK_OEM_PERIOD,
+                ";" => VK_OEM_1,
+                "/" => VK_OEM_2,
+                "`" => VK_OEM_3,
+                "[" => VK_OEM_4,
+                "\\" => VK_OEM_5,
+                "]" => VK_OEM_6,
+                "'" => VK_OEM_7,
                 other => match other.as_bytes() {
                     [c] if c.is_ascii_alphanumeric() => c.to_ascii_uppercase() as u16,
                     [b'f', digits @ ..] => {
@@ -276,6 +287,14 @@ fn perform(action: &str, args: &Value) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn punctuation_keys_parse() {
+        for combo in ["ctrl+-", "ctrl+=", "ctrl+,", "win+.", "ctrl+/", "ctrl+`", "ctrl+[", "ctrl+]", "ctrl+\\", "ctrl+;", "ctrl+'"] {
+            assert_eq!(parse_keys(combo).unwrap().len(), 2, "{combo}");
+        }
+        assert!(parse_keys("ctrl+?").is_err());
+    }
 
     // Only parsing and rejection are tested: a test must not type into the user's windows.
     #[test]

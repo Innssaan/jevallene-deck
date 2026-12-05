@@ -34,6 +34,7 @@ class _ButtonEditorState extends State<ButtonEditor> {
   late var _args = widget.button == null
       ? initialArgs(_action)
       : Map<String, dynamic>.from(widget.button!.args);
+  late final _alt = Map<String, dynamic>.of(widget.button?.alt ?? const {});
   String? _problem;
 
   @override
@@ -42,17 +43,19 @@ class _ButtonEditorState extends State<ButtonEditor> {
     super.dispose();
   }
 
-  Future<void> _steps([String key = 'steps', String title = 'Langkah macro']) async {
+  Future<void> _steps([String key = 'steps', String title = 'Langkah macro', Map<String, dynamic>? into]) async {
+    final target = into ?? _args;
     final result = await Navigator.push<List<Map<String, dynamic>>>(
       context,
       MaterialPageRoute(
           builder: (_) => MacroEditor(
               title: title,
-              steps: _args[key] as List? ?? const [],
+              steps: target[key] as List? ?? const [],
               catalog: widget.catalog,
               client: widget.client)),
     );
-    if (result != null && mounted) setState(() => _args[key] = result);
+    if (result == null || !mounted) return;
+    setState(() => result.isEmpty && into != null ? target.remove(key) : target[key] = result);
   }
 
   Future<void> _pickImage() async {
@@ -69,12 +72,16 @@ class _ButtonEditorState extends State<ButtonEditor> {
     });
   }
 
+  /// A key that is held down or turned has no room for extra gestures.
+  bool get _takesAlt => !holdActions.contains(_action) && _action != 'dial';
+
   void _save() {
     final label = _label.text.trim();
     final problem = label.isEmpty ? 'Isi label dulu.' : missing(_action, _args);
     // A folder keeps its page id, which the form does not show.
     if (problem != null) return setState(() => _problem = problem);
-    Navigator.pop(context, DeckButton(label, _action, _args, color: _color, icon: _icon));
+    Navigator.pop(context,
+        DeckButton(label, _action, _args, color: _color, icon: _icon, alt: _takesAlt ? _alt : null));
   }
 
   @override
@@ -104,6 +111,15 @@ class _ButtonEditorState extends State<ButtonEditor> {
             OutlinedButton(
                 onPressed: _steps,
                 child: Text('Atur langkah (${(_args['steps'] as List? ?? const []).length})')),
+          if (_action == 'random')
+            OutlinedButton(
+                onPressed: () => _steps('steps', 'Pilihan acak'),
+                child: Text('Atur pilihan (${(_args['steps'] as List? ?? const []).length})')),
+          if (_takesAlt)
+            for (final (key, title) in [('double', 'Ketuk dua kali'), ('long', 'Tahan')])
+              TextButton(
+                  onPressed: () => _steps(key, title, _alt),
+                  child: Text('$title: ${(_alt[key] as List? ?? const []).length} langkah')),
           if (_action == 'toggle')
             for (final (key, title) in [('on', 'Saat dinyalakan'), ('off', 'Saat dimatikan')])
               OutlinedButton(
