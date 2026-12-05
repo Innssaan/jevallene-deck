@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'client.dart';
+import 'knob.dart';
 import 'theme.dart';
 
 /// The body of a page that is not a button grid. Each kind has its own layout.
@@ -100,13 +101,37 @@ Widget _round(String label, IconData icon, double size, VoidCallback onTap, {Col
       label: label,
       excludeSemantics: true,
       onTap: onTap,
-      child: Material(
-        color: glow?.withValues(alpha: 0.22) ?? frost(0.07),
-        shape: CircleBorder(side: BorderSide(color: glow ?? frost(0.14), width: glow == null ? 1 : 2)),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(onTap: onTap, child: SizedBox.square(dimension: size, child: Icon(icon, size: size * 0.4))),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOut,
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: glow?.withValues(alpha: 0.22) ?? frost(0.07),
+          border: Border.all(color: glow ?? frost(0.14), width: glow == null ? 1 : 2),
+          boxShadow: [BoxShadow(color: glow?.withValues(alpha: 0.35) ?? Colors.transparent, blurRadius: glow == null ? 0 : 28)],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
+              child: Icon(icon, key: ValueKey(icon), size: size * 0.4),
+            ),
+          ),
+        ),
       ),
     );
+/// Panels are built outside a widget of their own, so the shape of the screen comes from the window.
+bool _flat() {
+  final size = WidgetsBinding.instance.platformDispatcher.views.first.physicalSize;
+  return size.width > size.height;
+}
 
 /// Stacked when upright, side by side in landscape so the controls stay on screen.
 Widget _twoUp(Widget first, List<Widget> second) => Builder(builder: (context) {
@@ -118,6 +143,14 @@ Widget _twoUp(Widget first, List<Widget> second) => Builder(builder: (context) {
 
 Widget _volume(String name, Map<String, dynamic> state, Map<String, dynamic> target, _Send send) => _Volume(
       key: ValueKey(target.toString()),
+      name: name,
+      volume: state['volume'] as num,
+      muted: state['muted'] == true,
+      change: (change) => send('audio.set', {...target, ...change}),
+    );
+
+Widget _mainVolume(String name, Map<String, dynamic> state, Map<String, dynamic> target, _Send send) => MainVolume(
+      key: ValueKey('main$target'),
       name: name,
       volume: state['volume'] as num,
       muted: state['muted'] == true,
@@ -156,7 +189,7 @@ Widget _micPanel(DeckClient client) => _Live(
               _round(
                 muted ? 'Bunyikan mikrofon' : 'Bisukan mikrofon',
                 muted ? Icons.mic_off_rounded : Icons.mic_rounded,
-                170,
+                _flat() ? 130 : 170,
                 () => send('audio.set', {'target': 'mic', 'mute': !muted}),
                 glow: muted ? Colors.redAccent : lit,
               ),
@@ -164,7 +197,7 @@ Widget _micPanel(DeckClient client) => _Live(
               Text(muted ? 'Dibisukan' : 'Aktif', style: const TextStyle(fontSize: 18)),
             ]),
             [
-              _volume('Volume mic', mic, {'target': 'mic'}, send),
+              _mainVolume('Mic', mic, {'target': 'mic'}, send),
               _devices('Masukan', data['inputs'] as List, send),
             ],
           ),
@@ -177,7 +210,7 @@ Widget _audioPanel(DeckClient client) => _Live(
       queries: const ['audio.get'],
       build: (data, send) => [
         if (data['master'] != null)
-          _volume('Volume utama', data['master'] as Map<String, dynamic>, {'target': 'master'}, send),
+          _mainVolume('Volume utama', data['master'] as Map<String, dynamic>, {'target': 'master'}, send),
         _devices('Keluaran', data['outputs'] as List, send),
         const Text('Per aplikasi'),
         const SizedBox(height: 8),
@@ -194,39 +227,42 @@ Widget _mediaPanel(DeckClient client) => _Live(
         final artist = '${data['artist'] ?? ''}';
         Widget control(String label, IconData icon, double size, String op) =>
             _round(label, icon, size, () => send('media.control', {'op': op}));
+        final flat = _flat();
+        final card = Glass(
+          blur: false,
+          radius: 24,
+          padding: EdgeInsets.symmetric(horizontal: 18, vertical: flat ? 10 : 22),
+          child: Column(children: [
+            if (!flat) ...[Icon(Icons.album_rounded, size: 56, color: frost(0.5)), const SizedBox(height: 12)],
+            Text(title.isEmpty ? 'Tidak ada yang diputar' : title,
+                textAlign: TextAlign.center,
+                maxLines: flat ? 1 : 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+            if (artist.isNotEmpty) Text(artist, style: TextStyle(color: frost(0.6))),
+          ]),
+        );
+        final transport = Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+          control('Sebelumnya', Icons.skip_previous_rounded, 68, 'prev'),
+          control('Putar atau jeda', data['playing'] == true ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              flat ? 80 : 96, 'toggle'),
+          control('Berikutnya', Icons.skip_next_rounded, 68, 'next'),
+        ]);
+        final volume = data['master'] == null
+            ? const SizedBox.shrink()
+            : _mainVolume('Volume', data['master'] as Map<String, dynamic>, {'target': 'master'}, send);
         return [
-          _twoUp(
-          Glass(
-            blur: false,
-            radius: 24,
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 22),
-            child: Column(children: [
-              Icon(Icons.album_rounded, size: 56, color: frost(0.5)),
-              const SizedBox(height: 12),
-              Text(title.isEmpty ? 'Tidak ada yang diputar' : title,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
-              if (artist.isNotEmpty) Text(artist, style: TextStyle(color: frost(0.6))),
-            ]),
-          ),
-          [
-            Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-              control('Sebelumnya', Icons.skip_previous_rounded, 68, 'prev'),
-              control('Putar atau jeda', data['playing'] == true ? Icons.pause_rounded : Icons.play_arrow_rounded, 96,
-                  'toggle'),
-              control('Berikutnya', Icons.skip_next_rounded, 68, 'next'),
-            ]),
-            const SizedBox(height: 20),
-            if (data['master'] != null)
-              _volume('Volume', data['master'] as Map<String, dynamic>, {'target': 'master'}, send),
-          ],
-          ),
+          if (flat)
+            _twoUp(
+              Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [card, const SizedBox(height: 12), transport]),
+              [volume],
+            )
+          else
+            _twoUp(card, [transport, const SizedBox(height: 20), volume]),
         ];
       },
     );
-
 /// Pads: tap plays or stops, hold for loop and queue.
 Widget _soundPanel(DeckClient client) => _Live(
       client: client,

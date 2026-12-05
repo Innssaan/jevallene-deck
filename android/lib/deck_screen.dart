@@ -37,6 +37,7 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
   DeckClient get _client => widget.client;
   Library? _library;
   var _page = 'home';
+  var _direction = 1; // which way the last page turn went, for the slide
   var _wasOnline = false;
   var _editing = false;
   var _foreground = true;
@@ -361,6 +362,7 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
   void _turn(int direction) {
     if (_deck == null || _current.parent != null) return;
     final top = _deck!.topPages.toList();
+    _direction = direction;
     _open(top[(top.indexOf(_current) + direction) % top.length].id);
   }
 
@@ -626,10 +628,14 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
           else
             arrow('Halaman sebelumnya', Icons.chevron_left_rounded, several ? () => _turn(-1) : null),
           Expanded(
-            child: Text(page?.name ?? '',
-                textAlign: TextAlign.center,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: 0.3)),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              child: Text(page?.name ?? '',
+                  key: ValueKey(page?.id),
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: 0.3)),
+            ),
           ),
           arrow('Halaman berikutnya', Icons.chevron_right_rounded,
               several && page?.parent == null ? () => _turn(1) : null),
@@ -733,6 +739,7 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
           label: seen.caption ?? button.label,
           active: seen.active,
           value: seen.value,
+          level: button.action == 'dial' ? (audioTarget(button.args, _state['audio.get'])?['volume'] as num? ?? 0) / 100 : null,
           onDial: button.action == 'dial' && !_editing ? (direction) => _dial(button, direction) : null,
           icon: _iconOf(button),
           color: button.color,
@@ -758,8 +765,7 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _grid(BoxConstraints box) {
-    final page = _current;
+  Widget _grid(BoxConstraints box, DeckPage page) {
     final (wide, high) = layouts[_deck!.layout]!;
     // Portrait turns the same deck on its side.
     final portrait = box.maxHeight > box.maxWidth;
@@ -784,11 +790,37 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
                   Padding(
                     padding: EdgeInsets.all(gap / 2),
                     child: SizedBox.square(
-                        dimension: side, child: _slot(page, row * columns + column, side)),
+                        dimension: side,
+                        child: _PopIn(order: row + column, child: _slot(page, row * columns + column, side))),
                   ),
               ]),
           ]),
         ),
+      ),
+    );
+  }
+
+  /// The new page glides in from the side it was turned towards.
+  Widget _slide(DeckPage page) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    return AnimatedSwitcher(
+      duration: still ? Duration.zero : const Duration(milliseconds: 280),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) {
+        final incoming = child.key == ValueKey(page.id);
+        final from = Offset((incoming ? 0.18 : -0.18) * _direction, 0);
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(position: Tween(begin: from, end: Offset.zero).animate(animation), child: child),
+        );
+      },
+      // The page leaving keeps its own content; it must not redraw as the new one.
+      child: KeyedSubtree(
+        key: ValueKey(page.id),
+        child: page.kind == 'grid'
+            ? LayoutBuilder(builder: (_, box) => _grid(box, page))
+            : SizedBox.expand(child: panel(page.kind, _client)),
       ),
     );
   }
@@ -819,9 +851,7 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
                       behavior: HitTestBehavior.opaque,
                       // A sideways swipe on the trackpad moves the pointer, so only the arrows turn it.
                       onHorizontalDragEnd: _current.kind == 'trackpad' ? null : _swipe,
-                      child: _current.kind == 'grid'
-                          ? LayoutBuilder(builder: (_, box) => _grid(box))
-                          : KeyedSubtree(key: ValueKey(_current.id), child: panel(_current.kind, _client)),
+                      child: _slide(_current),
                     ),
             ),
             if (top.length > 1 && parent == null)
@@ -830,15 +860,47 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
                   IconButton(
                     tooltip: page.name,
                     visualDensity: VisualDensity.compact,
-                    icon: Icon(Icons.circle,
-                        size: 9, color: page == _current ? Colors.white : Colors.white24),
-                    onPressed: () => _open(page.id),
+                    icon: AnimatedContainer(
+                      duration: const Duration(milliseconds: 260),
+                      curve: Curves.easeOutCubic,
+                      width: page == _current ? 22 : 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                          color: page == _current ? Colors.white : Colors.white24,
+                          borderRadius: BorderRadius.circular(5)),
+                    ),
+                    onPressed: () {
+                      _direction = top.indexOf(page) >= top.indexOf(_current) ? 1 : -1;
+                      _open(page.id);
+                    },
                   ),
               ]),
           ]),
         ),
         ),
       ),
+    );
+  }
+}
+
+/// A key grows into place when its page appears, later ones a moment after earlier ones.
+class _PopIn extends StatelessWidget {
+  const _PopIn({required this.order, required this.child});
+
+  final int order;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    final wait = min(order, 10) * 28;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: wait + 260),
+      curve: Interval(wait / (wait + 260), 1, curve: Curves.easeOutBack),
+      child: child,
+      builder: (context, t, child) =>
+          Opacity(opacity: t.clamp(0, 1), child: Transform.scale(scale: 0.8 + 0.2 * t, child: child)),
     );
   }
 }

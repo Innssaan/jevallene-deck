@@ -8,7 +8,10 @@ DeckButton _k(String label, String keys, String icon, [int color = 0]) =>
     _p(label, 'key', {'keys': keys}, icon, color);
 
 /// Groups that can also be added as a whole page.
-const appPages = ['Discord', 'Spotify', 'YouTube', 'Zoom', 'Google Meet', 'Microsoft Teams'];
+const appPages = [
+  'Discord', 'Spotify', 'YouTube', 'Discord chat', 'Zoom', 'Google Meet', 'Microsoft Teams', //
+  'Game', 'VS Code', 'VLC', 'PowerPoint'
+];
 
 // Most app shortcuts below only reach the app while its window is in front.
 DeckButton _volume(String label, String exe) =>
@@ -82,6 +85,78 @@ Map<String, List<DeckButton>> presets() => {
         _k('Cari chat', 'ctrl+k', 'search', 1),
         _k('Channel atas', 'alt+up', 'up', 4),
         _k('Channel bawah', 'alt+down', 'down', 4),
+        // F13-F17 do nothing until the same key is set under Discord > Settings > Keybinds.
+        _p('Tahan bisu (F14)', 'key.hold', {'keys': 'f14'}, 'mic_off', 3),
+        _p('Prioritas (F15)', 'key.hold', {'keys': 'f15'}, 'star', 2),
+        _k('Mode streamer (F16)', 'f16', 'camera', 4),
+        _k('Angkat telepon', 'ctrl+enter', 'phone', 2),
+        _k('Tolak telepon', 'esc', 'call_end', 5),
+        _k('Server atas', 'ctrl+alt+up', 'up', 1),
+        _k('Server bawah', 'ctrl+alt+down', 'down', 1),
+      ],
+      'Discord chat': [
+        _k('Tandai dibaca', 'esc', 'check', 2),
+        _k('Baca semua', 'shift+esc', 'check_all', 2),
+        _k('Belum dibaca atas', 'alt+shift+up', 'up', 4),
+        _k('Belum dibaca bawah', 'alt+shift+down', 'down', 4),
+        _k('Kotak masuk', 'ctrl+i', 'inbox', 1),
+        _k('Pesan disemat', 'ctrl+p', 'pin', 1),
+        _k('Daftar anggota', 'ctrl+u', 'people', 1),
+        _k('Emoji', 'ctrl+e', 'emoji', 4),
+        _k('GIF', 'ctrl+g', 'gif', 4),
+        _k('Stiker', 'ctrl+s', 'sticker', 4),
+        _k('Unggah file', 'ctrl+shift+u', 'upload'),
+        _k('Cari pesan', 'ctrl+f', 'search'),
+        _k('Channel tadi', 'ctrl+b', 'back'),
+        _p('Kirim "gg"', 'text.type', {'text': 'gg', 'enter': true}, 'send', 3),
+        _p('Kirim "brb"', 'text.type', {'text': 'brb', 'enter': true}, 'send', 3),
+      ],
+      'Game': [
+        _k('Game Bar', 'win+g', 'game', 1),
+        _k('Rekam layar', 'win+alt+r', 'record', 5),
+        _k('Klip 30 detik', 'win+alt+g', 'replay30', 4),
+        _k('Foto game', 'win+alt+printscreen', 'screenshot', 2),
+        _k('Mic Game Bar', 'win+alt+m', 'mic', 5),
+        _k('Overlay Steam', 'shift+tab', 'game'),
+        _k('Foto Steam', 'f12', 'screenshot'),
+        _k('Overlay NVIDIA', 'alt+z', 'game', 2),
+        _k('Simpan replay NVIDIA', 'alt+f10', 'replay30', 2),
+        _k('Task Manager', 'ctrl+shift+esc', 'chip', 3),
+        _p('Volume', 'dial', {'target': 'master', 'step': 5}, 'volume_up', 0),
+        _p('CPU', 'monitor', {'what': 'cpu'}, 'chip', 1),
+        _p('RAM', 'monitor', {'what': 'ram'}, 'chip', 4),
+      ],
+      'VS Code': [
+        _k('Perintah', 'ctrl+shift+p', 'search', 1),
+        _k('Buka file', 'ctrl+p', 'folder', 1),
+        _k('Terminal', 'ctrl+`', 'terminal', 2),
+        _k('Simpan', 'ctrl+s', 'save', 2),
+        _k('Rapikan kode', 'shift+alt+f', 'code', 4),
+        _k('Komentar', 'ctrl+/', 'text'),
+        _k('Jalankan', 'f5', 'play', 2),
+        _k('Hentikan', 'shift+f5', 'close', 5),
+        _k('Cari di proyek', 'ctrl+shift+f', 'search', 4),
+        _k('Panel samping', 'ctrl+b', 'window'),
+      ],
+      'VLC': [
+        _k('Putar/Jeda', 'space', 'play', 3),
+        _k('Layar penuh', 'f', 'fullscreen', 1),
+        _k('Mundur 10 dtk', 'alt+left', 'replay10'),
+        _k('Maju 10 dtk', 'alt+right', 'forward10'),
+        _k('Suara naik', 'ctrl+up', 'volume_up'),
+        _k('Suara turun', 'ctrl+down', 'volume_down'),
+        _k('Bisu', 'm', 'mute', 5),
+        _k('Sebelumnya', 'p', 'previous', 4),
+        _k('Berikutnya', 'n', 'next', 4),
+        _k('Subtitle', 'v', 'text', 4),
+      ],
+      'PowerPoint': [
+        _k('Mulai', 'f5', 'slides', 2),
+        _k('Dari slide ini', 'shift+f5', 'play', 2),
+        _k('Slide sebelum', 'left', 'left', 1),
+        _k('Slide berikut', 'right', 'right', 1),
+        _k('Layar hitam', 'b', 'sleep'),
+        _k('Selesai', 'esc', 'close', 5),
       ],
       'Spotify': [
         _p('Sedang diputar', 'nowplaying', {'app': 'spotify'}, 'music', 2),

@@ -55,8 +55,28 @@ void main() {
       ]
     });
     final home = deck.pages.first.buttons;
-    expect({for (final b in home) b.label: b.slot}, {'Urungkan': 1, 'Vol +': 0, 'Simpan': 2});
-    expect([for (final b in Deck.initial().pages.first.buttons) b.label], ['Vol -', 'Vol +', 'Bisu', 'Urungkan', 'Desktop']);
+    expect({for (final b in home) b.label: b.slot}, {'Urungkan': 1, 'Vol +': 0, 'Simpan': 2, 'Volume': 3});
+    expect([for (final b in Deck.initial().pages.first.buttons) b.label], ['Vol -', 'Vol +', 'Bisu', 'Urungkan', 'Desktop', 'Volume']);
+  });
+
+  test('an earlier Discord page gets the new keys and the chat page once', () {
+    final deck = Deck.fromJson({
+      'v': 5,
+      'pages': [
+        {
+          'id': 'app-discord',
+          'name': 'Discord',
+          'buttons': [
+            {'label': 'Bisu mic', 'action': 'key', 'args': {'keys': 'ctrl+shift+m'}, 'color': 0, 'slot': 0}
+          ]
+        }
+      ]
+    });
+    expect([for (final p in deck.pages) p.name], ['Discord', 'Discord chat']);
+    expect(deck.pages.first.buttons.where((b) => b.label == 'Bisu mic').length, 1);
+    expect(deck.pages.first.buttons.map((b) => b.slot).toSet().length, deck.pages.first.buttons.length);
+    expect(deck.pages.first.buttons.length, 15);
+    expect(Deck.fromJson(deck.toJson()).toJson(), deck.toJson());
   });
 
   test('a layout saved before slots existed keeps every button, in order', () {
@@ -72,7 +92,7 @@ void main() {
         }
       ]
     });
-    expect([for (final b in deck.pages.first.buttons) b.slot], [0, 1]);
+    expect([for (final b in deck.pages.first.buttons) b.slot], [0, 1, 2]); // 2 is the volume knob added since
     expect(deck.layout, '5x3');
   });
 

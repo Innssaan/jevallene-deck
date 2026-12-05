@@ -6,10 +6,15 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'client.dart';
 import 'deck_screen.dart';
 import 'discovery.dart';
+import 'knob.dart';
 import 'pair_screen.dart';
 import 'theme.dart';
 
-void main() => runApp(const JevalleneApp());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  loadVolumeStyle();
+  runApp(const JevalleneApp());
+}
 
 // Backed by Android Keystore (PRD 9.2).
 const _storage = FlutterSecureStorage();

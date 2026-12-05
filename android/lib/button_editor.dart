@@ -125,7 +125,7 @@ class _ButtonEditorState extends State<ButtonEditor> {
               OutlinedButton(
                   onPressed: () => _steps(key, title),
                   child: Text('$title (${(_args[key] as List? ?? const []).length} langkah)')),
-          if (_action == 'dial') const Text('Geser tombolnya ke atas/bawah untuk volume, ketuk untuk bisu.'),
+          if (_action == 'dial') const Text('Putar jari melingkar di tombolnya seperti kenop, ketuk untuk bisu.'),
           if (widgetActions.contains(_action)) const Text('Tahan tombolnya untuk menu, termasuk reset.'),
           if (_action == 'folder') const Text('Tekan tombolnya untuk membuka folder, lalu isi dari dalam.'),
           const SizedBox(height: 12),

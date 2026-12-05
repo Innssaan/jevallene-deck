@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import 'deck.dart';
+import 'knob.dart';
 import 'theme.dart';
 
 /// An icon value starting with this is the user's own picture, base64 encoded.
@@ -38,6 +39,11 @@ const deckIcons = <String, IconData>{
   'pip': Icons.picture_in_picture_alt_rounded, 'minimize': Icons.minimize_rounded,
   'slower': Icons.fast_rewind_rounded, 'faster': Icons.fast_forward_rounded,
   'zoom_in': Icons.zoom_in_rounded, 'zoom_out': Icons.zoom_out_rounded,
+  'phone': Icons.call_rounded, 'check': Icons.done_rounded, 'check_all': Icons.done_all_rounded,
+  'inbox': Icons.inbox_rounded, 'pin': Icons.push_pin_rounded, 'people': Icons.people_rounded,
+  'emoji': Icons.mood_rounded, 'gif': Icons.gif_box_rounded, 'sticker': Icons.sticky_note_2_rounded,
+  'upload': Icons.upload_file_rounded, 'send': Icons.send_rounded, 'replay30': Icons.replay_30_rounded,
+  'terminal': Icons.terminal_rounded, 'slides': Icons.slideshow_rounded,
   'hand': Icons.back_hand_rounded, 'share': Icons.screen_share_rounded, 'call_end': Icons.call_end_rounded,
 };
 
@@ -88,9 +94,13 @@ class DeckKey extends StatefulWidget {
     this.onLong,
     this.active = false,
     this.value,
+    this.level,
   });
 
-  /// When set, dragging up or down turns the key like a knob: +1 or -1 per notch.
+  /// 0..1 draws the key as a knob with this much of its ring filled.
+  final double? level;
+
+  /// When set, circling a finger on the key turns it like a knob: +1 or -1 per notch.
   final void Function(int direction)? onDial;
 
   /// Extra gestures. Setting [onDouble] delays a single tap until it is clear no second one follows.
@@ -123,15 +133,23 @@ class _DeckKeyState extends State<DeckKey> {
   var _holding = false;
   var _dragged = 0.0;
 
+  var _last = Offset.zero;
+
+  void _dragStart(DragStartDetails details) {
+    _dragged = 0;
+    _last = details.localPosition;
+  }
+
   void _drag(DragUpdateDetails details) {
-    const notch = 22.0;
-    _dragged -= details.delta.dy;
+    const notch = 1 / 14; // of the ring, about 20 degrees
+    final center = context.size!.center(Offset.zero);
+    _dragged += turned(center, _last, details.localPosition);
+    _last = details.localPosition;
     // One notch per event at most, so a flick cannot flood the PC.
     if (_dragged.abs() < notch) return;
     widget.onDial!(_dragged.sign.toInt());
     _dragged = 0;
   }
-
   void _hold(bool down) {
     if (down == _holding) return;
     _holding = down;
@@ -177,15 +195,17 @@ class _DeckKeyState extends State<DeckKey> {
         onPointerUp: widget.onHold == null ? null : (_) => _hold(false),
         onPointerCancel: widget.onHold == null ? null : (_) => _hold(false),
         child: AnimatedScale(
-        scale: _down ? 0.92 : 1,
-        duration: const Duration(milliseconds: 70),
+        scale: _down ? 0.9 : 1,
+        duration: Duration(milliseconds: _down ? 70 : 260),
+        curve: _down ? Curves.easeOut : Curves.easeOutBack,
         child: LayoutBuilder(builder: (context, box) {
           final side = box.biggest.shortestSide;
           final radius = BorderRadius.circular(side * 0.18);
           // The default grey is clear glass; the other colours tint it.
           final plain = widget.color == buttonColors.first;
           final tint = plain ? Colors.white : Color.lerp(base, Colors.white, 0.12)!;
-          return DecoratedBox(
+          return AnimatedContainer(
+            duration: const Duration(milliseconds: 280),
             decoration: BoxDecoration(
               borderRadius: radius,
               gradient: LinearGradient(
@@ -199,9 +219,9 @@ class _DeckKeyState extends State<DeckKey> {
               border: widget.active
                   ? Border.all(color: lit, width: 2)
                   : Border.all(color: frost(0.16)),
-              boxShadow: widget.active
-                  ? [BoxShadow(color: lit.withValues(alpha: 0.28), blurRadius: 14)]
-                  : null,
+              boxShadow: [
+                BoxShadow(color: lit.withValues(alpha: widget.active ? 0.28 : 0), blurRadius: widget.active ? 14 : 0)
+              ],
             ),
             child: Material(
               type: MaterialType.transparency,
@@ -218,8 +238,28 @@ class _DeckKeyState extends State<DeckKey> {
                   Padding(
                     padding: EdgeInsets.all(side * 0.07),
                     child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      if (widget.value == null)
-                        _glyph(side * 0.4)
+                      if (widget.level != null)
+                        SizedBox.square(
+                          dimension: side * 0.56,
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween(end: widget.level),
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOutCubic,
+                            builder: (context, level, child) => CustomPaint(
+                                painter: KnobArc(level, muted: widget.active, width: side * 0.045), child: child),
+                            child: Center(
+                              child: Text(widget.value ?? '',
+                                  textScaler: TextScaler.noScaling,
+                                  style: TextStyle(color: Colors.white, fontSize: side * 0.15)),
+                            ),
+                          ),
+                        )
+                      else if (widget.value == null)
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 200),
+                          transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
+                          child: KeyedSubtree(key: ValueKey(widget.icon), child: _glyph(side * 0.4)),
+                        )
                       else
                         SizedBox(
                           height: side * 0.4,
@@ -258,7 +298,11 @@ class _DeckKeyState extends State<DeckKey> {
     );
     if (widget.onDial == null) return face;
     return GestureDetector(
-        onVerticalDragStart: (_) => _dragged = 0, onVerticalDragUpdate: _drag, child: face);
+        onVerticalDragStart: _dragStart,
+        onVerticalDragUpdate: _drag,
+        onHorizontalDragStart: _dragStart,
+        onHorizontalDragUpdate: _drag,
+        child: face);
   }
 
   Widget _glyph(double size) {

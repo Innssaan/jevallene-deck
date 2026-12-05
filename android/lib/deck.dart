@@ -51,7 +51,9 @@ List<DeckPage> _panelPages() => [
 
 /// The app pages every deck starts with; the others in [appPages] are added by hand.
 List<DeckPage> _starterAppPages() => [
-      for (final name in appPages.take(3)) DeckPage('app-${name.toLowerCase()}', name, presets()[name]!),
+      // Order matters: Discord's second page follows its first.
+      for (final name in ['Discord', 'Discord chat', 'Spotify', 'YouTube'])
+        DeckPage('app-${name.toLowerCase().replaceAll(' ', '-')}', name, presets()[name]!),
     ];
 
 /// The look-alike icons earlier builds gave some preset keys. An icon the user changed is left alone.
@@ -89,6 +91,27 @@ void _trimHome(List<DeckPage> pages) {
     for (final (i, b) in order.indexed) {
       b.slot = i;
     }
+  }
+}
+
+DeckButton _knob() =>
+    DeckButton('Volume', 'dial', {'target': 'master', 'step': 5}, icon: 'volume_up', color: buttonColors[0]);
+
+/// What this version added, put into the free slots of a deck saved by an earlier one.
+void _addKnobAndDiscord(List<DeckPage> pages) {
+  for (final page in pages) {
+    if (page.id == 'home' && !page.buttons.any((b) => b.action == 'dial')) {
+      page.buttons.add(_knob()..slot = page.firstFree());
+    }
+    if (page.id == 'app-discord') {
+      for (final key in presets()['Discord']!) {
+        if (!page.buttons.any((b) => b.label == key.label)) page.buttons.add(key..slot = page.firstFree());
+      }
+    }
+  }
+  final at = pages.indexWhere((p) => p.id == 'app-discord');
+  if (at >= 0 && !pages.any((p) => p.id == 'app-discord-chat')) {
+    pages.insert(at + 1, DeckPage('app-discord-chat', 'Discord chat', presets()['Discord chat']!));
   }
 }
 
@@ -163,6 +186,7 @@ class Deck {
     if (version < 3) pages.addAll(_starterAppPages());
     if (version < 4) _freshIcons(pages);
     if (version < 5) _trimHome(pages);
+    if (version < 6) _addKnobAndDiscord(pages);
     final layout = j['layout'];
     return Deck(pages, layout: layouts.containsKey(layout) ? layout as String : '5x3');
   }
@@ -174,13 +198,14 @@ class Deck {
             ('Bisu', 'mute', 'mute', 5), ('Urungkan', 'ctrl+z', 'undo', 3), ('Desktop', 'win+d', 'desktop', 0),
           ])
             DeckButton(label, 'key', {'keys': keys}, icon: icon, color: buttonColors[color]),
+          _knob()..slot = 5,
         ]),
         ..._starterAppPages(),
         ..._panelPages(),
       ]);
 
   Map<String, dynamic> toJson() =>
-      {'v': 5, 'layout': layout, 'pages': [for (final p in pages) p.toJson()]};
+      {'v': 6, 'layout': layout, 'pages': [for (final p in pages) p.toJson()]};
 
   Iterable<DeckPage> get topPages => pages.where((p) => p.parent == null);
 
