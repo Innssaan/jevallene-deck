@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8" />
+<title>Jevallene Deck</title>
+<style>
+  :root { color-scheme: dark; --glass: rgba(255, 255, 255, 0.055); --edge: rgba(255, 255, 255, 0.12); --accent: #9db8ff; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px; min-height: 100vh; color: #f2f4fa; font: 14px/1.55 "Segoe UI Variable", "Segoe UI", sans-serif;
+    background:
+      radial-gradient(60vw 60vh at 0% 0%, rgba(76, 91, 212, 0.4), transparent 70%),
+      radial-gradient(55vw 55vh at 100% 40%, rgba(31, 158, 147, 0.3), transparent 70%),
+      radial-gradient(55vw 55vh at 30% 100%, rgba(122, 63, 157, 0.25), transparent 70%),
+      #0a0d14;
+    background-attachment: fixed;
+  }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 20px; }
+  h2 { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #aab2c8; margin: 0 0 14px; }
+  main { columns: 380px; column-gap: 16px; }
+  section {
+    break-inside: avoid; background: var(--glass); border: 1px solid var(--edge); border-radius: 18px;
+    padding: 20px; margin: 0 0 16px; backdrop-filter: blur(24px);
+  }
+  button, input, select {
+    font: inherit; color: inherit; background: rgba(255, 255, 255, 0.07); border: 1px solid var(--edge);
+    border-radius: 10px; padding: 7px 13px; min-width: 0;
+  }
+  select option { background: #151a26; }
+  input[type="checkbox"] { accent-color: var(--accent); }
+  input[type="range"] { accent-color: var(--accent); padding: 0; }
+  input[type="number"] { width: 90px; }
+  button { cursor: pointer; transition: background 0.12s; }
+  button:hover { background: rgba(255, 255, 255, 0.14); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 0; }
+  li + li { border-top: 1px solid rgba(255, 255, 255, 0.07); }
+  li > div:first-child { flex: 1; min-width: 180px; }
+  li label { display: inline-block; margin-right: 8px; white-space: nowrap; }
+  small, code { color: #98a1b8; overflow-wrap: anywhere; }
+  summary { cursor: pointer; }
+  #qr svg { display: block; margin: 14px 0; border-radius: 12px; max-width: 100%; }
+  #pin { font-size: 28px; font-weight: 300; letter-spacing: 7px; }
+  #error { color: #ff9d9d; }
+  #error:empty { display: none; }
+  form { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+  #path, .wide { flex: 1; min-width: 220px; }
+</style>
+<h1>Jevallene Deck</h1>
+<p id="error" role="alert"></p>
+<main>
+<section>
+  <h2>Pasangkan HP</h2>
+  <label>Alamat PC <select id="host"></select></label>
+  <button id="pair">Tampilkan QR</button>
+  <div id="offer" hidden>
+    <div id="qr"></div>
+    <div>PIN (jika QR tidak bisa dipindai): <strong id="pin"></strong></div>
+    <small>Berlaku 2 menit, sekali pakai.</small>
+  </div>
+  <p><small>Port <span id="port"></span>. Sidik jari sertifikat:</small><br /><code id="fp"></code></p>
+</section>
+
+<section>
+  <h2>Perangkat tepercaya</h2>
+  <ul id="devices"></ul>
+</section>
+
+<section>
+  <h2>Yang boleh dibuka dari HP</h2>
+  <ul id="apps"></ul>
+  <form id="add">
+    <input id="name" placeholder="Nama" aria-label="Nama" required />
+    <input id="path" placeholder="C:\Path\app.exe, folder, file, atau https://…" aria-label="Path atau URL" required />
+    <button>Tambah</button>
+  </form>
+</section>
+<section>
+  <h2>Soundboard</h2>
+  <ul id="sounds"></ul>
+  <form id="add-sound">
+    <input id="sound-name" placeholder="Nama" aria-label="Nama suara" required />
+    <input id="sound-path" class="wide" placeholder="C:\Path\suara.mp3 (mp3, wav, ogg, flac, m4a)" aria-label="Path file suara" required />
+    <button>Tambah</button>
+  </form>
+  <p><small>Agar terdengar di mikrofon (Discord, game), pasang kabel audio virtual seperti VB-CABLE lalu pilih sebagai keluaran.</small></p>
+</section>
+
+<section>
+  <h2>OBS Studio</h2>
+  <form id="obs">
+    <label>Port <input id="obs-port" type="number" min="1" max="65535" required /></label>
+    <input id="obs-password" type="password" class="wide" aria-label="Password WebSocket OBS" />
+    <button>Simpan</button>
+  </form>
+  <p><small>Di OBS: Tools, WebSocket Server Settings, aktifkan servernya.</small></p>
+</section>
+
+<section>
+  <h2>Pengaturan</h2>
+  <form id="options">
+    <label>Suara serentak <select id="streams"><option>4</option><option>8</option><option>16</option></select></label>
+    <label>Simpan log <input id="audit-days" type="number" min="30" max="365" required /> hari</label>
+    <button>Simpan</button>
+  </form>
+</section>
+
+<section>
+  <h2>Cadangan</h2>
+  <button id="backup">Buat cadangan</button>
+  <form id="restore">
+    <input id="restore-path" class="wide" placeholder="Path file backup-….json" aria-label="Path file cadangan" required />
+    <button>Pulihkan</button>
+  </form>
+  <p id="backup-result" role="status"></p>
+</section>
+
+<section>
+  <details id="log-details">
+    <summary>Log aktivitas</summary>
+    <ul id="log"></ul>
+  </details>
+</section>
+</main>
+<script src="main.js"></script>
+</html>

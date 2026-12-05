@@ -1,0 +1,15 @@
+# Build output and release binaries
+/dist/
+/windows/target/
+/windows/gen/
+
+# Secrets and local data
+*.jks
+*.keystore
+key.properties
+local.properties
+*.db
+*.pfx
+*.pem
+.env
+*.log

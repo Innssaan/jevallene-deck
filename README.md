@@ -1,0 +1,53 @@
+# Jevallene Deck
+
+HP Android sebagai control deck untuk PC Windows. Spesifikasi: `../Jevallene_Deck_PRD_v1.2.md`, protokol: `PROTOCOL.md`.
+
+## Pakai
+
+1. PC: keluar dari versi lama lewat tray, lalu jalankan `dist/JevalleneDeck-0.2.exe`. Saat Windows Firewall bertanya, izinkan untuk jenis jaringan yang sedang aktif (sebaiknya jaringan rumah diset Private, lalu izinkan Private saja).
+2. HP: pasang `dist/JevalleneDeck-arm64.apk` (satu Wi-Fi dengan PC).
+3. Di PC tekan **Tampilkan QR**, di HP tekan **Pindai QR**.
+4. Tambah aplikasi/folder/URL di bagian "Yang boleh dibuka dari HP" agar bisa dijadikan tombol.
+
+Menutup jendela PC hanya menyembunyikannya ke system tray. Data PC ada di `%APPDATA%\Jevallene Deck`.
+
+## Sudah ada
+
+Pairing QR/PIN, TLS dengan sertifikat yang dipin, cabut perangkat, rate limit, reconnect otomatis, penemuan PC
+otomatis, IP manual, banyak halaman, system tray.
+
+- Input: shortcut, tahan tombol, ulang, klik/tahan/scroll/gerak mouse, trackpad, buka/tutup aplikasi (allowlist).
+- Macro: langkah berurutan dengan jeda, ulang, kondisi, variabel.
+- Audio: volume utama, mikrofon, per aplikasi, ganti perangkat.
+- Soundboard: tambah file di aplikasi PC; kirim ke mikrofon perlu VB-CABLE (pasang sendiri) sebagai perangkat keluaran.
+- OBS: aktifkan WebSocket server di OBS, isi port dan password di aplikasi PC.
+- Spotify lewat kontrol media Windows. Discord lewat keybind global (samakan dengan tombol).
+- Profil manual/otomatis, ikon gambar sendiri.
+- Di PC: izin per perangkat, log aktivitas, backup/restore (ke `Documents\Jevallene Deck`).
+
+Tampilan deck seperti Stream Deck: grid tetap 3×2 / 5×3 / 8×4 (dibalik saat HP tegak) dengan slot kosong,
+ikon dan warna per tombol, efek tekan dengan tanda berhasil/gagal, folder dengan tombol Kembali,
+layar penuh dan tetap menyala.
+
+- Ketuk slot kosong: buat tombol.
+- Tahan lalu lepas di tempat: Ubah, Duplikat, Hapus.
+- Tahan lalu seret: pindah (tukar bila slot sudah terisi).
+- Geser kiri/kanan: ganti halaman. Menu titik tiga: halaman dan ukuran grid.
+
+## Belum ada
+
+Lihat `FEATURES.md`. APK masih memakai kunci debug; belum ada installer dan autostart.
+
+## Build dan tes
+
+Rust dan Flutter ada di `D:\dev`.
+
+```powershell
+cd windows; cargo test; cargo build --example headless; cargo build --release --features tauri/custom-protocol
+```
+
+```powershell
+cd android; flutter test; flutter build apk --release --split-per-abi
+```
+
+`flutter test` memerlukan `headless.exe` dari perintah pertama.

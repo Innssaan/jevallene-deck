@@ -1,0 +1,127 @@
+// The deck layout. It is stored on the PC (PRD section 10) and travels as JSON.
+
+
+const buttonColors = [0xFF2A2D33, 0xFF1F4E8C, 0xFF1E6B4F, 0xFF8C3B1F, 0xFF6B2A6E, 0xFF8C1F33];
+
+/// name: (columns, rows) in landscape, like the Stream Deck Mini, MK.2 and XL.
+const layouts = {'3x2': (3, 2), '5x3': (5, 3), '8x4': (8, 4)};
+
+class DeckButton {
+  String label, action, icon;
+  int color, slot;
+  Map<String, dynamic> args;
+
+  DeckButton(this.label, this.action, this.args,
+      {this.color = 0xFF2A2D33, this.icon = '', this.slot = -1});
+
+  factory DeckButton.fromJson(Map<String, dynamic> j) => DeckButton(
+      j['label'] as String, j['action'] as String, Map<String, dynamic>.from(j['args'] as Map),
+      color: j['color'] as int, icon: j['icon'] as String? ?? '', slot: j['slot'] as int? ?? -1);
+
+  Map<String, dynamic> toJson() => {
+        'label': label, 'action': action, 'args': args, 'color': color, 'icon': icon, 'slot': slot,
+      };
+
+  DeckButton copy() =>
+      DeckButton(label, action, Map.of(args), color: color, icon: icon);
+}
+
+class DeckPage {
+  final String id;
+  String name;
+
+  /// Set when this page is a folder: the page its back key returns to.
+  final String? parent;
+  final List<DeckButton> buttons;
+
+  DeckPage(this.id, this.name, this.buttons, {this.parent}) {
+    // Layouts saved before slots existed, or with clashes, are placed in order. Nothing is dropped.
+    final used = <int>{if (parent != null) 0};
+    for (final b in buttons) {
+      if (b.slot < 0 || !used.add(b.slot)) {
+        var free = 0;
+        while (used.contains(free)) {
+          free++;
+        }
+        used.add(b.slot = free);
+      }
+    }
+  }
+
+  factory DeckPage.fromJson(Map<String, dynamic> j) => DeckPage(
+      j['id'] as String, j['name'] as String,
+      [for (final b in j['buttons'] as List) DeckButton.fromJson(b as Map<String, dynamic>)],
+      parent: j['parent'] as String?);
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        if (parent != null) 'parent': parent,
+        'buttons': [for (final b in buttons) b.toJson()],
+      };
+
+  DeckButton? at(int slot) => buttons.where((b) => b.slot == slot).firstOrNull;
+
+  /// Slot 0 of a folder belongs to the back key.
+  int firstFree() {
+    var slot = parent == null ? 0 : 1;
+    while (at(slot) != null) {
+      slot++;
+    }
+    return slot;
+  }
+
+  /// Dropping onto an occupied slot swaps the two buttons.
+  void move(DeckButton button, int to) {
+    if (parent != null && to == 0) return;
+    at(to)?.slot = button.slot;
+    button.slot = to;
+  }
+}
+
+class Deck {
+  final List<DeckPage> pages;
+  String layout;
+  Deck(this.pages, {this.layout = '5x3'});
+
+  /// Throws on a malformed layout rather than silently dropping buttons.
+  factory Deck.fromJson(Map<String, dynamic> j) {
+    final pages = [for (final p in j['pages'] as List) DeckPage.fromJson(p as Map<String, dynamic>)];
+    if (pages.isEmpty) return Deck.initial();
+    final layout = j['layout'];
+    return Deck(pages, layout: layouts.containsKey(layout) ? layout as String : '5x3');
+  }
+
+  factory Deck.initial() => Deck([
+        DeckPage('home', 'Utama', [
+          for (final (label, keys, icon, color) in [
+            ('Salin', 'ctrl+c', 'copy', 1), ('Tempel', 'ctrl+v', 'paste', 1),
+            ('Urungkan', 'ctrl+z', 'undo', 3), ('Simpan', 'ctrl+s', 'save', 2),
+            ('Desktop', 'win+d', 'desktop', 0), ('Sebelumnya', 'prevtrack', 'previous', 4),
+            ('Putar/Jeda', 'playpause', 'play', 4), ('Berikutnya', 'nexttrack', 'next', 4),
+            ('Vol -', 'volumedown', 'volume_down', 0), ('Vol +', 'volumeup', 'volume_up', 0),
+            ('Bisu', 'mute', 'mute', 5),
+          ])
+            DeckButton(label, 'key', {'keys': keys}, icon: icon, color: buttonColors[color]),
+        ]),
+      ]);
+
+  Map<String, dynamic> toJson() =>
+      {'layout': layout, 'pages': [for (final p in pages) p.toJson()]};
+
+  Iterable<DeckPage> get topPages => pages.where((p) => p.parent == null);
+
+  /// Removing the last button that opens a folder removes the folder and everything inside it.
+  void remove(DeckPage page, DeckButton button) {
+    page.buttons.remove(button);
+    if (button.action != 'folder') return;
+    final target = '${button.args['page']}';
+    final stillUsed = pages.any((p) => p.buttons.any((b) => b.args['page'] == target));
+    final folder = pages.where((p) => p.id == target && p.parent != null).firstOrNull;
+    if (stillUsed || folder == null) return;
+    for (final child in folder.buttons.toList()) {
+      remove(folder, child);
+    }
+    pages.remove(folder);
+  }
+}

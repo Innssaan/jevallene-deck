@@ -1,0 +1,239 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use jevallene_agent::{audio, input, server, sound, store};
+use serde_json::{json, Value};
+use std::{path::Path, sync::Arc};
+use tauri::{
+    menu::{Menu, MenuItem},
+    tray::TrayIconBuilder,
+    Manager, State, WindowEvent,
+};
+
+const PORT: u16 = 47800;
+
+struct App {
+    agent: Arc<server::Agent>,
+    fingerprint: String,
+    server_error: Option<String>,
+    /// Kept alive so the phone can keep finding this PC.
+    _discovery: Option<mdns_sd::ServiceDaemon>,
+}
+
+/// Announces the PC on the LAN. Only an address hint: the phone still pins the certificate.
+fn announce(fingerprint: &str) -> Result<mdns_sd::ServiceDaemon, mdns_sd::Error> {
+    let name = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "PC".into());
+    let daemon = mdns_sd::ServiceDaemon::new()?;
+    let service = mdns_sd::ServiceInfo::new(
+        "_jevallene._tcp.local.",
+        &name,
+        &format!("{name}.local."),
+        "",
+        PORT,
+        &[("fp", fingerprint)][..],
+    )?
+    .enable_addr_auto();
+    daemon.register(service)?;
+    Ok(daemon)
+}
+
+fn addresses() -> Vec<String> {
+    let mut list: Vec<(String, String)> = local_ip_address::list_afinet_netifas()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|(name, ip)| match ip {
+            std::net::IpAddr::V4(v4) if v4.is_private() => Some((name, v4.to_string())),
+            _ => None,
+        })
+        .collect();
+    // Virtual adapters are rarely what the phone can reach.
+    list.sort_by_key(|(name, _)| {
+        let n = name.to_lowercase();
+        ["virtual", "vethernet", "vmware", "wsl", "tailscale"].iter().any(|v| n.contains(v))
+    });
+    list.into_iter().map(|(_, ip)| ip).collect()
+}
+
+#[tauri::command]
+fn overview(app: State<App>) -> Result<Value, String> {
+    let store = app.agent.store.lock().unwrap();
+    Ok(json!({
+        "fingerprint": app.fingerprint,
+        "port": PORT,
+        "addresses": addresses(),
+        "error": app.server_error,
+        "devices": store.devices().map_err(|e| e.to_string())?,
+        "apps": store.apps().map_err(|e| e.to_string())?,
+        "sounds": store.sounds().map_err(|e| e.to_string())?,
+        "outputs": audio::output_names(),
+        "permissions": store::PERMISSIONS,
+        "streams": store.streams(),
+        "auditDays": store.audit_days(),
+        "obsPort": store.obs().0,
+        "obsPasswordSet": !store.obs().1.is_empty(),
+    }))
+}
+
+fn text<T>(result: store::Result<T>) -> Result<T, String> {
+    result.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_permission(app: State<App>, id: String, permission: String, allowed: bool) -> Result<(), String> {
+    text(app.agent.store.lock().unwrap().set_permission(&id, &permission, allowed))
+}
+
+#[tauri::command]
+fn add_sound(app: State<App>, name: String, path: String) -> Result<(), String> {
+    let (name, path) = (name.trim(), path.trim().trim_matches('"'));
+    if name.is_empty() || !Path::new(path).is_absolute() {
+        return Err("Isi nama dan path lengkap file suara.".into());
+    }
+    sound::probe(path)?;
+    text(app.agent.store.lock().unwrap().add_sound(name, path))
+}
+
+#[tauri::command]
+fn update_sound(app: State<App>, id: String, volume: u32, device: Option<String>, monitor: bool) -> Result<(), String> {
+    let device = device.filter(|d| !d.is_empty());
+    text(app.agent.store.lock().unwrap().update_sound(&id, volume, device.as_deref(), monitor))
+}
+
+#[tauri::command]
+fn remove_sound(app: State<App>, id: String) -> Result<(), String> {
+    text(app.agent.store.lock().unwrap().remove_sound(&id))
+}
+
+#[tauri::command]
+fn set_options(app: State<App>, streams: u32, audit_days: u32) -> Result<(), String> {
+    let store = app.agent.store.lock().unwrap();
+    text(store.set_setting("streams", &streams.to_string()))?;
+    text(store.set_setting("audit_days", &audit_days.to_string()))?;
+    text(store.prune())
+}
+
+/// An empty password keeps the stored one.
+#[tauri::command]
+fn set_obs(app: State<App>, port: u16, password: String) -> Result<(), String> {
+    let store = app.agent.store.lock().unwrap();
+    let password = if password.is_empty() { store.obs().1 } else { password };
+    text(store.set_obs(port, &password))
+}
+
+#[tauri::command]
+fn audit_log(app: State<App>) -> Result<Vec<store::AuditEntry>, String> {
+    text(app.agent.store.lock().unwrap().audit_log())
+}
+
+#[tauri::command]
+fn export_backup(app: State<App>) -> Result<String, String> {
+    let backup = text(app.agent.store.lock().unwrap().export())?;
+    let dir = Path::new(&std::env::var("USERPROFILE").map_err(|e| e.to_string())?).join("Documents").join("Jevallene Deck");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let seconds = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|e| e.to_string())?.as_secs();
+    let file = dir.join(format!("backup-{seconds}.json"));
+    std::fs::write(&file, serde_json::to_string_pretty(&backup).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    Ok(file.display().to_string())
+}
+
+#[tauri::command]
+fn import_backup(app: State<App>, path: String) -> Result<usize, String> {
+    let raw = std::fs::read_to_string(path.trim().trim_matches('"')).map_err(|e| e.to_string())?;
+    let backup: Value = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+    text(app.agent.store.lock().unwrap().import(&backup))
+}
+
+#[tauri::command]
+fn pair_offer(app: State<App>, host: String) -> Result<Value, String> {
+    let offer = app.agent.new_offer();
+    let payload = json!({"v": 1, "host": host, "port": PORT, "fp": app.fingerprint, "token": offer.token});
+    let svg = qrcode::QrCode::new(payload.to_string())
+        .map_err(|e| e.to_string())?
+        .render::<qrcode::render::svg::Color>()
+        .min_dimensions(240, 240)
+        .build();
+    Ok(json!({"pin": offer.pin, "svg": svg}))
+}
+
+#[tauri::command]
+fn revoke(app: State<App>, id: String) -> Result<(), String> {
+    app.agent.store.lock().unwrap().revoke_device(&id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn add_app(app: State<App>, name: String, path: String) -> Result<(), String> {
+    let (name, path) = (name.trim(), path.trim().trim_matches('"'));
+    if name.is_empty() || !store::allowed_target(path) {
+        return Err("Isi nama, lalu path lengkap yang ada di PC ini atau URL http(s).".into());
+    }
+    app.agent.store.lock().unwrap().add_app(name, path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn remove_app(app: State<App>, id: String) -> Result<(), String> {
+    app.agent.store.lock().unwrap().remove_app(&id).map_err(|e| e.to_string())
+}
+
+fn start() -> store::Result<App> {
+    let dir = Path::new(&std::env::var("APPDATA")?).join("Jevallene Deck");
+    std::fs::create_dir_all(&dir)?;
+    let identity = store::Identity::load_or_create(&dir)?;
+    let agent = server::Agent::new(store::Store::open(&dir.join("deck.db"))?, Box::new(input::execute));
+    let acceptor = server::tls_acceptor(&identity)?;
+    // Bind now so "port in use" can be shown in the window.
+    let server_error = match std::net::TcpListener::bind(("0.0.0.0", PORT)) {
+        Ok(listener) => {
+            listener.set_nonblocking(true)?;
+            let agent = agent.clone();
+            tauri::async_runtime::spawn(async move {
+                match tokio::net::TcpListener::from_std(listener) {
+                    Ok(listener) => server::serve(agent, acceptor, listener).await,
+                    Err(e) => eprintln!("server failed: {e}"),
+                }
+            });
+            None
+        }
+        Err(e) => Some(format!("Port {PORT} tidak bisa dipakai: {e}")),
+    };
+    let fingerprint = identity.fingerprint();
+    let discovery = announce(&fingerprint).map_err(|e| eprintln!("discovery unavailable: {e}")).ok();
+    Ok(App { agent, fingerprint, server_error, _discovery: discovery })
+}
+
+fn show(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+fn main() {
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![
+            overview, pair_offer, revoke, add_app, remove_app, set_permission, add_sound, update_sound, remove_sound,
+            set_options, set_obs, audit_log, export_backup, import_backup
+        ])
+        .setup(|app| {
+            app.manage(start().map_err(|e| e.to_string())?);
+            let open = MenuItem::with_id(app, "open", "Buka", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Keluar", true, None::<&str>)?;
+            TrayIconBuilder::new()
+                .icon(app.default_window_icon().cloned().ok_or("missing icon")?)
+                .tooltip("Jevallene Deck")
+                .menu(&Menu::with_items(app, &[&open, &quit])?)
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "open" => show(app),
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .build(app)?;
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
+        .run(tauri::generate_context!())
+        .expect("failed to start Jevallene Deck");
+}

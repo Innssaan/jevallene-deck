@@ -1,0 +1,60 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jevallene_deck/deck.dart';
+
+DeckButton button(String label, [int slot = -1]) =>
+    DeckButton(label, 'key', {'keys': 'a'}, slot: slot);
+
+void main() {
+  test('a layout saved before slots existed keeps every button, in order', () {
+    final deck = Deck.fromJson({
+      'pages': [
+        {
+          'id': 'home',
+          'name': 'Utama',
+          'buttons': [
+            for (final l in ['a', 'b'])
+              {'label': l, 'action': 'key', 'args': {'keys': l}, 'color': 0}
+          ]
+        }
+      ]
+    });
+    expect([for (final b in deck.pages.first.buttons) b.slot], [0, 1]);
+    expect(deck.layout, '5x3');
+  });
+
+  test('clashing slots are separated and moving swaps', () {
+    final a = button('a', 2), b = button('b', 2);
+    final page = DeckPage('p', 'p', [a, b]);
+    expect((a.slot, b.slot), (2, 0));
+    page.move(a, 0);
+    expect((a.slot, b.slot), (0, 2));
+    page.move(a, 7);
+    expect(page.at(0), isNull);
+    expect(page.firstFree(), 0);
+  });
+
+  test('slot 0 of a folder stays free for the back key', () {
+    final a = button('a', 0);
+    final folder = DeckPage('f', 'f', [a], parent: 'home');
+    expect(a.slot, 1);
+    folder.move(a, 0);
+    expect(a.slot, 1);
+    expect(folder.firstFree(), 2);
+  });
+
+  test('removing the last folder button removes nested folders, a duplicate keeps them', () {
+    DeckButton open(String id) => DeckButton(id, 'folder', {'page': id});
+    final first = open('f1'), second = open('f1');
+    final deck = Deck([
+      DeckPage('home', 'Utama', [first, second]),
+      DeckPage('f1', 'f1', [open('f2')], parent: 'home'),
+      DeckPage('f2', 'f2', [button('x')], parent: 'f1'),
+    ]);
+    final home = deck.pages.first;
+    deck.remove(home, first);
+    expect(deck.pages.length, 3);
+    deck.remove(home, second);
+    expect([for (final p in deck.pages) p.id], ['home']);
+    expect(Deck.fromJson(deck.toJson()).toJson(), deck.toJson());
+  });
+}
