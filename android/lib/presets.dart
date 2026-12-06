@@ -9,7 +9,7 @@ DeckButton _k(String label, String keys, String icon, [int color = 0]) =>
 
 /// Groups that can also be added as a whole page.
 const appPages = [
-  'Discord', 'Spotify', 'YouTube', 'Discord chat', 'Zoom', 'Google Meet', 'Microsoft Teams', //
+  'Discord', 'Spotify', 'YouTube', 'Zoom', 'Google Meet', 'Microsoft Teams', //
   'Game', 'VS Code', 'VLC', 'PowerPoint'
 ];
 
@@ -103,23 +103,6 @@ Map<String, List<DeckButton>> presets() => {
         _k('Tolak telepon', 'esc', 'call_end', 5),
         _k('Server atas', 'ctrl+alt+up', 'up', 1),
         _k('Server bawah', 'ctrl+alt+down', 'down', 1),
-      ],
-      'Discord chat': [
-        _k('Tandai dibaca', 'esc', 'check', 2),
-        _k('Baca semua', 'shift+esc', 'check_all', 2),
-        _k('Belum dibaca atas', 'alt+shift+up', 'up', 4),
-        _k('Belum dibaca bawah', 'alt+shift+down', 'down', 4),
-        _k('Kotak masuk', 'ctrl+i', 'inbox', 1),
-        _k('Pesan disemat', 'ctrl+p', 'pin', 1),
-        _k('Daftar anggota', 'ctrl+u', 'people', 1),
-        _k('Emoji', 'ctrl+e', 'emoji', 4),
-        _k('GIF', 'ctrl+g', 'gif', 4),
-        _k('Stiker', 'ctrl+s', 'sticker', 4),
-        _k('Unggah file', 'ctrl+shift+u', 'upload'),
-        _k('Cari pesan', 'ctrl+f', 'search'),
-        _k('Channel tadi', 'ctrl+b', 'back'),
-        _p('Kirim "gg"', 'text.type', {'text': 'gg', 'enter': true}, 'send', 3),
-        _p('Kirim "brb"', 'text.type', {'text': 'brb', 'enter': true}, 'send', 3),
       ],
       'Game': [
         _k('Game Bar', 'win+g', 'game', 1),

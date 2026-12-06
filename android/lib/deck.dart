@@ -51,8 +51,7 @@ List<DeckPage> _panelPages() => [
 
 /// The app pages every deck starts with; the others in [appPages] are added by hand.
 List<DeckPage> _starterAppPages() => [
-      // Order matters: Discord's second page follows its first.
-      for (final name in ['Discord', 'Discord chat', 'Spotify', 'YouTube'])
+      for (final name in ['Discord', 'Spotify', 'YouTube'])
         DeckPage('app-${name.toLowerCase().replaceAll(' ', '-')}', name, presets()[name]!),
     ];
 
@@ -109,11 +108,8 @@ void _addKnobAndDiscord(List<DeckPage> pages) {
       }
     }
   }
-  final at = pages.indexWhere((p) => p.id == 'app-discord');
-  if (at >= 0 && !pages.any((p) => p.id == 'app-discord-chat')) {
-    pages.insert(at + 1, DeckPage('app-discord-chat', 'Discord chat', presets()['Discord chat']!));
-  }
 }
+
 
 class DeckPage {
   final String id;
@@ -206,6 +202,7 @@ class Deck {
     if (version < 4) _freshIcons(pages);
     if (version < 5) _trimHome(pages);
     if (version < 6) _addKnobAndDiscord(pages);
+    if (version < 7) pages.removeWhere((p) => p.id == 'app-discord-chat');
     final layout = j['layout'];
     return Deck(pages,
         layout: layouts.containsKey(layout) ? layout as String : '5x3',
@@ -226,7 +223,7 @@ class Deck {
       ]);
 
   Map<String, dynamic> toJson() => {
-        'v': 6,
+        'v': 7,
         'layout': layout,
         'pages': [for (final p in pages) p.toJson()],
         if (pinned.isNotEmpty) 'pinned': [for (final b in pinned) b.toJson()],

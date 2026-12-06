@@ -29,7 +29,7 @@ otomatis, IP manual, banyak halaman, system tray.
 - Tombol hidup: status bisu/streaming/rekam, CPU, RAM, judul lagu, jam, timer, stopwatch, hitungan.
 - Tombol dua keadaan (toggle), kenop volume (putar melingkar; di halaman Microphone, Audio, Media bisa dipilih Kenop atau Tombol), tombol pindah profil, dan daftar tombol siap pakai.
 - Tampilan gaya kaca (glass) di HP dan PC.
-- Halaman siap pakai Discord, Discord chat, Spotify, YouTube (otomatis ada), serta Zoom, Google Meet, Teams, Game, VS Code, VLC, PowerPoint (Tambah halaman). Shortcut mengikuti bawaan aplikasinya; cek di Discord dengan Ctrl+/.
+- Halaman siap pakai Discord, Spotify, YouTube (otomatis ada), serta Zoom, Google Meet, Teams, Game, VS Code, VLC, PowerPoint (Tambah halaman). Shortcut mengikuti bawaan aplikasinya; cek di Discord dengan Ctrl+/.
   Sebagian besar shortcut aplikasi hanya sampai bila jendela aplikasinya sedang di depan. Untuk Discord saat main
   game, isi tombol yang sama di Discord: Settings, Keybinds (F13 tahan bicara, F14 tahan bisu, F15 prioritas, F16 mode streamer).
 - Satu tombol bisa punya aksi tambahan saat diketuk dua kali dan saat ditahan (atur di Ubah tombol; kalau sudah

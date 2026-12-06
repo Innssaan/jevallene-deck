@@ -59,7 +59,7 @@ void main() {
     expect([for (final b in Deck.initial().pages.first.buttons) b.label], ['Vol -', 'Vol +', 'Bisu', 'Urungkan', 'Desktop', 'Volume']);
   });
 
-  test('an earlier Discord page gets the new keys and the chat page once', () {
+  test('an earlier Discord page gets the new keys, and the old chat page is gone', () {
     final deck = Deck.fromJson({
       'v': 5,
       'pages': [
@@ -69,10 +69,11 @@ void main() {
           'buttons': [
             {'label': 'Bisu mic', 'action': 'key', 'args': {'keys': 'ctrl+shift+m'}, 'color': 0, 'slot': 0}
           ]
-        }
+        },
+        {'id': 'app-discord-chat', 'name': 'Discord chat', 'buttons': []}
       ]
     });
-    expect([for (final p in deck.pages) p.name], ['Discord', 'Discord chat']);
+    expect([for (final p in deck.pages) p.name], ['Discord']);
     expect(deck.pages.first.buttons.where((b) => b.label == 'Bisu mic').length, 1);
     expect(deck.pages.first.buttons.map((b) => b.slot).toSet().length, deck.pages.first.buttons.length);
     expect(deck.pages.first.buttons.length, 15);
