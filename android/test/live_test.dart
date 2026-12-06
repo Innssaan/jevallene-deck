@@ -45,6 +45,14 @@ void main() {
     expect(queriesFor([button('key'), button('clock')]), isEmpty);
   });
 
+  test('a sound key lights while its sound plays', () {
+    final pad = button('sound.play', {'id': 'a'});
+    final state = {'sound.status': {'playing': [{'id': 'a'}]}};
+    expect(look(pad, state, null, start).active, isTrue);
+    expect(look(button('sound.play', {'id': 'b'}), state, null, start).active, isFalse);
+    expect(queriesFor([pad]).keys, ['sound.status']);
+  });
+
   test('every ready-made button is complete and has a real icon', () {
     for (final preset in presets().values.expand((e) => e)) {
       expect(missing(preset.action, preset.args), isNull, reason: preset.label);

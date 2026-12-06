@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'deck.dart';
 import 'knob.dart';
 import 'theme.dart';
+import 'pulse.dart';
 import 'tilt.dart';
 
 /// An icon value starting with this is the user's own picture, base64 encoded.
@@ -206,7 +207,7 @@ class _DeckKeyState extends State<DeckKey> {
         duration: Duration(milliseconds: _down ? 70 : 260),
         curve: _down ? Curves.easeOut : Curves.easeOutBack,
         // Inside the scale, so the light shrinks with the key when it is pressed.
-        child: Tilt(child: LayoutBuilder(builder: (context, box) {
+        child: Tilt(child: ListenableBuilder(listenable: widget.active ? pulse : still, builder: (context, _) => LayoutBuilder(builder: (context, box) {
           final side = box.biggest.shortestSide;
           final radius = BorderRadius.circular(side * 0.18);
           // The default grey is clear glass; the other colours tint it.
@@ -225,10 +226,12 @@ class _DeckKeyState extends State<DeckKey> {
                 ],
               ),
               border: widget.active
-                  ? Border.all(color: lit, width: 2)
+                  ? Border.all(color: lit.withValues(alpha: 0.65 + 0.35 * pulse.breath), width: 2)
                   : Border.all(color: frost(0.16)),
               boxShadow: [
-                BoxShadow(color: lit.withValues(alpha: widget.active ? 0.28 : 0), blurRadius: widget.active ? 14 : 0)
+                BoxShadow(
+                    color: lit.withValues(alpha: widget.active ? 0.16 + 0.22 * pulse.breath : 0),
+                    blurRadius: widget.active ? 10 + 8 * pulse.breath : 0)
               ],
             ),
             child: Material(
@@ -310,7 +313,7 @@ class _DeckKeyState extends State<DeckKey> {
               ),
             ),
           );
-        }),
+        })),
         ),
         ),
       ),

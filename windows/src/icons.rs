@@ -32,19 +32,37 @@ pub fn of(path: &str) -> Option<String> {
     Some(format!("data:{}", STANDARD.encode(png_of(pixels)?)))
 }
 
-/// (name, full path) of the shortcuts and programs lying in these folders, for the "from Desktop" picker.
+/// (name, full path) of the shortcuts lying in these folders and up to two levels below (Start Menu keeps
+/// games in vendor folders), plus the programs directly inside them, for the "from Desktop / Start Menu" picker.
 pub fn shortcuts(folders: &[PathBuf]) -> Vec<(String, String)> {
-    let mut found: Vec<_> = folders
-        .iter()
-        .flat_map(|folder| std::fs::read_dir(folder).into_iter().flatten().flatten())
-        .filter_map(|entry| {
+    fn walk(dir: &std::path::Path, depth: u8, top: bool, found: &mut Vec<(String, String)>) {
+        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
             let path = entry.path();
-            let kind = path.extension()?.to_str()?.to_ascii_lowercase();
-            ["lnk", "url", "exe"].contains(&kind.as_str()).then_some(())?;
-            Some((path.file_stem()?.to_str()?.to_owned(), path.to_str()?.to_owned()))
-        })
-        .collect();
+            if path.is_dir() {
+                if depth > 0 {
+                    walk(&path, depth - 1, false, found);
+                }
+                continue;
+            }
+            let Some(kind) = path.extension().and_then(|k| k.to_str()).map(str::to_ascii_lowercase) else { continue };
+            // Loose programs only at the top: deeper ones are mostly helpers of some install.
+            if !(["lnk", "url"].contains(&kind.as_str()) || (top && kind == "exe")) {
+                continue;
+            }
+            let (Some(name), Some(full)) = (path.file_stem().and_then(|n| n.to_str()), path.to_str()) else { continue };
+            let low = name.to_lowercase();
+            if ["uninstall", "readme", "license", "documentation", "help"].iter().any(|w| low.contains(w)) {
+                continue;
+            }
+            found.push((name.to_owned(), full.to_owned()));
+        }
+    }
+    let mut found = Vec::new();
+    for folder in folders {
+        walk(folder, 2, true, &mut found);
+    }
     found.sort_by_key(|(name, _)| name.to_lowercase());
+    found.dedup_by(|a, b| a.0.eq_ignore_ascii_case(&b.0));
     found
 }
 

@@ -67,6 +67,9 @@ fn overview(app: State<App>) -> Result<Value, String> {
         "error": app.server_error,
         "dropped": *app.dropped.lock().unwrap(),
         "autostart": system::autostart(),
+        "phoneAudio": store.setting("phone_audio").as_deref() == Some("1"),
+        "phoneAudioDevices": store.phone_audio_devices(),
+        "inputs": audio::input_names(),
         "devices": store.devices().map_err(|e| e.to_string())?.iter().map(|d| {
             json!({"id": d.id, "name": d.name, "last_seen": d.last_seen, "denied": d.denied, "online": app.agent.is_online(&d.id)})
         }).collect::<Vec<_>>(),
@@ -145,6 +148,16 @@ async fn pick(kind: String) -> Vec<String> {
         _ => dialog.pick_file().into_iter().collect(),
     };
     picked.into_iter().filter_map(|p| p.to_str().map(String::from)).collect()
+}
+
+#[tauri::command]
+fn set_phone_audio(app: State<App>, on: bool, devices: [String; 4]) -> Result<(), String> {
+    let store = app.agent.store.lock().unwrap();
+    text(store.set_setting("phone_audio", if on { "1" } else { "0" }))?;
+    for (key, name) in ["phone_in", "phone_out", "home_in", "home_out"].into_iter().zip(devices) {
+        text(store.set_setting(key, &name))?;
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -286,6 +299,9 @@ fn add_app(app: State<App>, name: String, path: String) -> Result<(), String> {
 fn desktop_shortcuts(handle: tauri::AppHandle) -> Vec<(String, String)> {
     let mut folders: Vec<_> = handle.path().desktop_dir().into_iter().collect();
     folders.extend(std::env::var_os("PUBLIC").map(|p| Path::new(&p).join("Desktop")));
+    let start = r"Microsoft\Windows\Start Menu\Programs";
+    folders.extend(std::env::var_os("APPDATA").map(|p| Path::new(&p).join(start)));
+    folders.extend(std::env::var_os("ProgramData").map(|p| Path::new(&p).join(start)));
     jevallene_agent::icons::shortcuts(&folders)
 }
 
@@ -330,11 +346,24 @@ fn show(app: &tauri::AppHandle) {
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
-            overview, pair_offer, revoke, add_app, pick, test_sound, set_autostart, get_deck, save_deck, export_page, import_page, desktop_shortcuts, remove_app, set_permission, add_sound, update_sound, remove_sound,
+            overview, pair_offer, revoke, add_app, pick, test_sound, set_autostart, set_phone_audio, get_deck, save_deck, export_page, import_page, desktop_shortcuts, remove_app, set_permission, add_sound, update_sound, remove_sound,
             set_options, set_obs, set_discord, link_discord, audit_log, export_backup, import_backup
         ])
         .setup(|app| {
             app.manage(start().map_err(|e| e.to_string())?);
+            // The microphone stays the default through unplugging and replugging; "keep_input" empty turns it off.
+            let agent = app.state::<App>().agent.clone();
+            std::thread::spawn(move || loop {
+                let (name, phone_switch) = {
+                    let store = agent.store.lock().unwrap();
+                    (store.setting("keep_input").unwrap_or_else(|| "Thronmax".into()), store.setting("phone_audio").as_deref() == Some("1"))
+                };
+                // With the phone-follows option on, that option decides the input instead.
+                if !name.is_empty() && !phone_switch {
+                    let _ = input::execute("audio.keep", &serde_json::json!({ "input": name }));
+                }
+                std::thread::sleep(std::time::Duration::from_secs(3));
+            });
             // Started by Windows at sign-in: stay in the tray.
             if std::env::args().any(|a| a == "--hidden") {
                 if let Some(window) = app.get_webview_window("main") {

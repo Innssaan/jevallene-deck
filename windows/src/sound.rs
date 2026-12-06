@@ -252,10 +252,12 @@ impl Speakers {
         let player = Player::connect_new(self.open[&key].mixer());
         player.set_volume(sound.volume);
         let file = BufReader::new(open_file(&sound.path)?);
+        // rodio panics on a zero fade; 1 ms is inaudible.
+        let fade_in = sound.fade_in.max(Duration::from_millis(1));
         if looped {
-            player.append(Decoder::new_looped(file).map_err(|e| e.to_string())?.fade_in(sound.fade_in));
+            player.append(Decoder::new_looped(file).map_err(|e| e.to_string())?.fade_in(fade_in));
         } else {
-            player.append(Decoder::new(file).map_err(|e| e.to_string())?.fade_in(sound.fade_in));
+            player.append(Decoder::new(file).map_err(|e| e.to_string())?.fade_in(fade_in));
         }
         Ok(Box::new(player))
     }
@@ -329,9 +331,16 @@ pub fn execute(action: &str, args: &Value) -> Result<Value> {
             loop {
                 match receive.recv_timeout(TICK) {
                     Ok((action, args, reply)) => {
-                        let _ = reply.send(board.command(&action, &args));
+                        // A decoder that panics on a bad file must not kill the engine for good.
+                        let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| board.command(&action, &args)));
+                        let _ = reply.send(done.unwrap_or_else(|p| {
+                            let why = p.downcast_ref::<String>().cloned().or(p.downcast_ref::<&str>().map(|s| s.to_string()));
+                            Err(format!("the soundboard crashed: {}", why.unwrap_or_default()))
+                        }));
                     }
-                    Err(mpsc::RecvTimeoutError::Timeout) => board.tick(),
+                    Err(mpsc::RecvTimeoutError::Timeout) => {
+                        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| board.tick()));
+                    }
                     Err(mpsc::RecvTimeoutError::Disconnected) => break,
                 }
             }

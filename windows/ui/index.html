@@ -128,7 +128,7 @@
 <section>
   <h2>Yang boleh dibuka dari HP</h2>
   <ul id="apps"></ul>
-  <select id="desktop" class="wide" aria-label="Ambil dari Desktop"><option value="">Ambil dari Desktop…</option></select>
+  <select id="desktop" class="wide" aria-label="Ambil dari Desktop"><option value="">Ambil dari Desktop / Start Menu…</option></select>
   <div class="row"><button type="button" id="app-file">Pilih file…</button><button type="button" id="app-folder">Pilih folder…</button></div>
   <form id="add">
     <input id="name" placeholder="Nama" aria-label="Nama" required />
@@ -138,6 +138,11 @@
 </section>
 <section>
   <h2>Soundboard</h2>
+  <div class="row">
+    <select id="sounds-all-device" aria-label="Keluaran untuk semua suara"></select>
+    <label><input type="checkbox" id="sounds-all-monitor"> Monitor</label>
+    <button type="button" id="sounds-all">Terapkan ke semua suara</button>
+  </div>
   <ul id="sounds"></ul>
   <div class="row"><button type="button" id="sound-file">Pilih file suara…</button><button type="button" id="sound-folder">Pilih folder…</button></div>
   <p><small id="dropped" role="status">Atau seret file dan folder suara ke jendela ini.</small></p>
@@ -187,6 +192,14 @@
 <section>
   <h2>Pengaturan</h2>
   <p><label><input type="checkbox" id="autostart" /> Jalankan saat Windows menyala (tersembunyi di tray)</label></p>
+  <p><label><input type="checkbox" id="phone-audio" /> Pindahkan input dan output PC otomatis mengikuti HP</label></p>
+  <div id="phone-audio-devices" class="grid2">
+    <label>HP tersambung, input <select id="phone-in"></select></label>
+    <label>HP tersambung, output <select id="phone-out"></select></label>
+    <label>HP tidak tersambung, input <select id="home-in"></select></label>
+    <label>HP tidak tersambung, output <select id="home-out"></select></label>
+  </div>
+  <small>Otomatis = kembali ke perangkat yang aktif sebelum HP tersambung, jadi headset yang dicolok tetap dipakai. Output tidak diubah supaya suara game dan musik tidak ikut masuk ke kabel.</small>
   <form id="options">
     <label>Suara serentak <select id="streams"><option>4</option><option>8</option><option>16</option></select></label>
     <label>Simpan log <input id="audit-days" type="number" min="30" max="365" required /> hari</label>

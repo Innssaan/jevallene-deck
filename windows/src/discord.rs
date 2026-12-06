@@ -14,7 +14,13 @@ use std::{
 type Result<T> = std::result::Result<T, String>;
 
 /// The first command waits for the user to press Authorize in Discord.
-const TIMEOUT: Duration = Duration::from_secs(75);
+// Linking may wait for the user to press Authorize; a button press must answer before the phone gives up (8 s).
+const LINK_TIMEOUT: Duration = Duration::from_secs(75);
+// A local pipe answers in milliseconds; a longer wait would hold every other button behind it.
+const PRESS_TIMEOUT: Duration = Duration::from_millis(1500);
+static BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Where the last Discord conversation stood, so a timeout can say what Discord never answered.
+static STAGE: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 const REDIRECT: &str = "http://127.0.0.1";
 const SCOPES: [&str; 3] = ["rpc", "rpc.voice.read", "rpc.voice.write"];
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -66,6 +72,7 @@ impl<S: Read + Write> Rpc<S> {
 
     /// One command and its answer; events that arrive in between are skipped.
     fn call(&mut self, cmd: &str, args: Value) -> Result<Value> {
+        *STAGE.lock().unwrap() = cmd.to_string();
         self.nonce += 1;
         let nonce = self.nonce.to_string();
         self.send(1, &json!({"cmd": cmd, "args": args, "nonce": nonce}))?;
@@ -167,6 +174,7 @@ fn exchange(client_id: &str, secret: &str, extra: &[(&str, &str)]) -> Result<Val
 }
 
 fn run(action: &str, args: &Value, client_id: &str, secret: &str) -> Result<Value> {
+    *STAGE.lock().unwrap() = "handshake".into();
     let mut rpc = Rpc::open(pipe()?, client_id)?;
     // A token that was just authorized is lost if the action itself then fails; pressing Connect first avoids that.
     let fresh = login(&mut rpc, client_id, &args["token"], &|extra| exchange(client_id, secret, extra))?;
@@ -189,13 +197,24 @@ pub fn execute(action: &str, args: &Value) -> Result<Value> {
     let (Some(id), Some(secret)) = (text("clientId"), text("clientSecret")) else {
         return Err("Discord is not set up: open the Jevallene Deck window on the PC, section Discord".into());
     };
+    let action_name = action;
     let (action, args) = (action.to_string(), args.clone());
     let (send, receive) = mpsc::channel();
     // The pipe has no read timeout, so a stuck Discord is abandoned instead of waited on.
+    let press = action != "discord.link";
+    // A previous press still stuck on the pipe: say so at once instead of queueing behind it.
+    if press && BUSY.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return Err(format!("Discord is stuck at step {}: restart the Discord app", STAGE.lock().unwrap()));
+    }
     thread::spawn(move || {
-        let _ = send.send(run(&action, &args, &id, &secret));
+        let result = run(&action, &args, &id, &secret);
+        if press {
+            BUSY.store(false, std::sync::atomic::Ordering::SeqCst);
+        }
+        let _ = send.send(result);
     });
-    receive.recv_timeout(TIMEOUT).map_err(|_| "Discord did not answer in time (press Authorize if Discord asks)".to_string())?
+    let wait = if action_name == "discord.link" { LINK_TIMEOUT } else { PRESS_TIMEOUT };
+    receive.recv_timeout(wait).map_err(|_| format!("Discord did not answer at step {}", STAGE.lock().unwrap()))?
 }
 
 #[cfg(test)]

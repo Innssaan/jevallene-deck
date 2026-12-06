@@ -44,6 +44,7 @@ Map<String, Map<String, dynamic>> queriesFor(Iterable<DeckButton> buttons) {
     if (group == 'audio' || b.action == 'dial') queries['audio.get'] = {};
     if (group == 'obs') queries['obs.status'] = {};
     if (b.action == 'monitor') queries['system.status'] = {};
+    if (b.action == 'sound.play') queries['sound.status'] = {};
     if (b.action == 'launch' || b.action == 'app.close') queries['apps.running'] = {};
     if (b.action == 'nowplaying' || b.action == 'media.control') {
       queries['media.status'] = {if (b.args['app'] != null) 'app': b.args['app']};
@@ -131,6 +132,9 @@ KeyLook look(DeckButton b, Map<String, Map<String, dynamic>> state, KeyRuntime? 
       return KeyLook(active: devices.any((d) => d['id'] == args['id'] && d['default'] == true));
     case 'launch' || 'app.close':
       return KeyLook(running: (state['apps.running']?['ids'] as List?)?.contains(args['appId']) ?? false);
+    case 'sound.play':
+      final playing = (state['sound.status']?['playing'] as List? ?? const []).any((p) => p['id'] == args['id']);
+      return KeyLook(active: playing);
     case 'obs.stream':
       return KeyLook(active: obs?['streaming'] == true);
     case 'obs.record':

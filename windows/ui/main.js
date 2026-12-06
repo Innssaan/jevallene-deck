@@ -42,7 +42,26 @@ function permissions(all, device) {
   return box;
 }
 
+let soundState = { sounds: [], outputs: [] };
+
+// One choice for the whole board, so a new cable does not mean editing every sound by hand.
+$("sounds-all").onclick = async () => {
+  try {
+    const device = $("sounds-all-device").value || null;
+    const monitor = $("sounds-all-monitor").checked;
+    for (const s of soundState.sounds) await invoke("update_sound", { id: s.id, volume: s.volume, device, monitor });
+    refresh();
+  } catch (e) {
+    fail(e);
+  }
+};
+
 function renderSounds(state) {
+  soundState = state;
+  const all = $("sounds-all-device");
+  const chosen = all.value;
+  all.replaceChildren(new Option("Perangkat bawaan", ""), ...state.outputs.map((o) => new Option(o, o)));
+  all.value = state.outputs.includes(chosen) ? chosen : "";
   $("sounds").replaceChildren(
     ...state.sounds.map((sound) => {
       const li = element("li", {});
@@ -135,6 +154,18 @@ async function refresh() {
   state.devices.forEach((device, i) => $("devices").children[i].firstChild.append(permissions(state.permissions, device)));
   renderSounds(state);
   $("autostart").checked = state.autostart;
+  $("phone-audio").checked = state.phoneAudio;
+  const [pin, pout, hin, hout] = state.phoneAudioDevices;
+  // A saved name is a fragment ("Thronmax"), so it picks the full device name that contains it.
+  const fill = (id, names, saved, auto) => {
+    const select = $(id);
+    select.replaceChildren(...(auto ? [new Option(auto, "")] : []), ...names.map((n) => new Option(n, n)));
+    select.value = names.find((n) => saved && n.includes(saved)) ?? "";
+  };
+  fill("phone-in", state.inputs, pin, "Tidak diubah");
+  fill("phone-out", state.outputs, pout, "Tidak diubah");
+  fill("home-in", state.inputs, hin, "Otomatis (seperti sebelum HP tersambung)");
+  fill("home-out", state.outputs, hout, "Otomatis (seperti sebelum HP tersambung)");
   if (state.dropped) $("dropped").textContent = state.dropped;
   const cable = state.outputs.find((name) => /cable input/i.test(name));
   $("cable").textContent = cable ? `Terdeteksi: ${cable}. Lanjutkan dari langkah 2.` : "Kabel virtual belum terdeteksi.";
@@ -206,6 +237,11 @@ $("app-file").onclick = () => choose("program", fillApp);
 $("app-folder").onclick = () => choose("folder", fillApp);
 $("restore-pick").onclick = () => choose("backup", ([path]) => ($("restore-path").value = path));
 
+$("phone-audio-devices").parentElement.addEventListener("change", (e) => {
+  if (e.target.id !== "phone-audio" && !$("phone-audio-devices").contains(e.target)) return;
+  const devices = ["phone-in", "phone-out", "home-in", "home-out"].map((id) => $(id).value);
+  invoke("set_phone_audio", { on: $("phone-audio").checked, devices }).catch(fail).finally(refresh);
+});
 $("autostart").onchange = () => invoke("set_autostart", { on: $("autostart").checked }).catch(fail).finally(refresh);
 
 refresh().catch(fail);

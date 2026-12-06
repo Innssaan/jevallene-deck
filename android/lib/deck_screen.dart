@@ -583,6 +583,23 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
     }
   }
 
+  /// One page with a key for every program the PC allows this phone to open (the PC's Aplikasi list).
+  Future<void> _addPcApps() async {
+    try {
+      final apps = (await _client.command('apps.list'))['apps'] as List;
+      if (apps.isEmpty || _deck == null) return _say('Belum ada aplikasi. Tambahkan di jendela PC, bagian "Yang boleh dibuka dari HP".');
+      final id = 'p${DateTime.now().microsecondsSinceEpoch}';
+      await _edit(() {
+        _deck!.pages.add(DeckPage(id, 'Aplikasi PC', [
+          for (final a in apps) DeckButton('${a['name']}', 'launch', {'appId': a['id']}, color: buttonColors[1]),
+        ]));
+        _page = id;
+      });
+    } catch (e) {
+      _say('Gagal mengambil daftar aplikasi: $e');
+    }
+  }
+
   Future<void> _menu(String choice) async {
     switch (choice) {
       case 'profiles':
@@ -600,12 +617,15 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
             child: ListView(shrinkWrap: true, children: [
               for (final MapEntry(key: id, value: label) in pageKinds.entries)
                 ListTile(title: Text(label), onTap: () => Navigator.pop(context, id)),
+              ListTile(
+                  title: const Text('Semua aplikasi & game PC (otomatis)'), onTap: () => Navigator.pop(context, 'pcapps')),
               for (final app in appPages)
                 ListTile(title: Text('Halaman $app'), onTap: () => Navigator.pop(context, app)),
             ]),
           ),
         );
         if (kind == null || !mounted) return;
+        if (kind == 'pcapps') return _addPcApps();
         final app = appPages.contains(kind);
         final name = kind == 'grid' ? await _ask('Nama halaman', '') : (app ? kind : pageKinds[kind]);
         if (name == null || name.isEmpty || _deck == null) return;

@@ -13,3 +13,7 @@ local.properties
 *.pem
 .env
 *.log
+
+# Third-party downloads kept on the PC only (copyrighted audio, VB-Audio's driver pack)
+/sounds-indo/
+/vbcable/

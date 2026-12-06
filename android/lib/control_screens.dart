@@ -1,3 +1,5 @@
+import 'dart:math';
+import 'pulse.dart';
 // The control pages (microphone, audio, media, soundboard, OBS) and the trackpad.
 import 'dart:async';
 
@@ -298,43 +300,30 @@ Widget _soundPanel(DeckClient client) => _Live(
               crossAxisSpacing: 10,
               children: [
                 for (final s in sounds)
-                  Tilt(corner: 0.16, child: Material(
-                    color: playing.containsKey(s['id']) ? lit.withValues(alpha: 0.2) : frost(0.06),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(22),
-                        side: BorderSide(color: playing.containsKey(s['id']) ? lit : frost(0.12))),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      // A looping sound has no end to wait for, so a tap stops it.
-                      onTap: () => playing[s['id']]?['loop'] == true
-                          ? send('sound.stop', {'id': s['id']})
-                          : send('sound.play', {'id': s['id'], 'mode': 'play'}),
-                      onLongPress: () => showModalBottomSheet<void>(
-                        context: context,
-                        builder: (sheet) => SafeArea(
-                          child: Column(mainAxisSize: MainAxisSize.min, children: [
-                            for (final (text, action, args) in [
-                              ('Hentikan', 'sound.stop', {'id': s['id']}),
-                              ('Ulang terus', 'sound.play', {'id': s['id'], 'mode': 'loop'}),
-                              ('Tambah ke antrean', 'sound.queue', {'id': s['id'], 'op': 'add'}),
-                            ])
-                              ListTile(
-                                  title: Text(text),
-                                  onTap: () {
-                                    Navigator.pop(sheet);
-                                    send(action, args);
-                                  }),
-                          ]),
-                        ),
+                  _SoundPad(
+                    name: '${s['name']}',
+                    playing: playing.containsKey(s['id']),
+                    // One tap starts it, the next stops it: no stacking when spammed.
+                    onTap: () => send('sound.play', {'id': s['id'], 'mode': 'toggle'}),
+                    onLongPress: () => showModalBottomSheet<void>(
+                      context: context,
+                      builder: (sheet) => SafeArea(
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          for (final (text, action, args) in [
+                            ('Hentikan', 'sound.stop', {'id': s['id']}),
+                            ('Ulang terus', 'sound.play', {'id': s['id'], 'mode': 'loop'}),
+                            ('Tambah ke antrean', 'sound.queue', {'id': s['id'], 'op': 'add'}),
+                          ])
+                            ListTile(
+                                title: Text(text),
+                                onTap: () {
+                                  Navigator.pop(sheet);
+                                  send(action, args);
+                                }),
+                        ]),
                       ),
-                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Icon(playing.containsKey(s['id']) ? Icons.graphic_eq_rounded : Icons.music_note_rounded, size: 32),
-                        const SizedBox(height: 8),
-                        Text('${s['name']}', maxLines: 1, overflow: TextOverflow.ellipsis),
-                      ]),
                     ),
-                  )),
-              ],
+                  ),              ],
             ),
           ),
           if (queue.isNotEmpty) ...[
@@ -539,5 +528,59 @@ class _TrackpadState extends State<Trackpad> {
     ]);
     if (widget.embedded) return pad;
     return Scaffold(appBar: AppBar(title: const Text('Trackpad')), body: SafeArea(child: pad));
+  }
+}
+
+/// A pad: one plain glyph while idle; while it plays, equaliser bars and a glow on the app's shared beat.
+class _SoundPad extends StatelessWidget {
+  const _SoundPad({required this.name, required this.playing, required this.onTap, required this.onLongPress});
+  final String name;
+  final bool playing;
+  final VoidCallback onTap, onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tilt(
+      corner: 0.16,
+      child: ListenableBuilder(
+        listenable: playing ? pulse : still,
+        builder: (context, _) {
+          final glow = playing ? pulse.breath : 0.0;
+          return Material(
+            color: playing ? lit.withValues(alpha: 0.12 + 0.12 * glow) : frost(0.06),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(22),
+                side: BorderSide(
+                    color: playing ? lit.withValues(alpha: 0.65 + 0.35 * glow) : frost(0.12), width: playing ? 2 : 1)),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              onLongPress: onLongPress,
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                SizedBox(
+                  height: 34,
+                  child: playing
+                      ? Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
+                          for (var i = 0; i < 4; i++)
+                            Container(
+                              width: 5,
+                              margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                              height: 8 + 24 * (0.5 - 0.5 * cos((pulse.phase * 2 + i * 0.27) * 2 * pi)),
+                              decoration: BoxDecoration(color: lit, borderRadius: BorderRadius.circular(3)),
+                            ),
+                        ])
+                      : const Icon(Icons.play_arrow_rounded, size: 34),
+                ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+              ]),
+            ),
+          );
+        },
+      ),
+    );
   }
 }

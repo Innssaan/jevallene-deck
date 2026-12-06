@@ -316,6 +316,12 @@ impl Store {
         Ok(())
     }
 
+    /// The four devices the PC switches between, by name fragment; empty means automatic.
+    pub fn phone_audio_devices(&self) -> [String; 4] {
+        let get = |key: &str, default: &str| self.setting(key).unwrap_or_else(|| default.to_string());
+        [get("phone_in", "CABLE Output"), get("phone_out", ""), get("home_in", "Thronmax"), get("home_out", "")]
+    }
+
     pub fn deck(&self) -> Option<String> {
         self.setting("deck")
     }

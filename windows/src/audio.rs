@@ -237,6 +237,52 @@ fn set_default(id: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// What Windows used before the phone connected, so "automatic" can put it back (a headset stays a headset).
+static BEFORE: std::sync::Mutex<(Option<String>, Option<String>)> = std::sync::Mutex::new((None, None));
+
+/// Phone connected (`cable` true): input and output go to the named devices, usually the virtual cable; an empty name leaves that one alone.
+/// Phone gone: the named devices, or for an empty name whatever was default before the phone connected.
+fn profile(args: &Value) -> Result<(), String> {
+    let cable = args["cable"].as_bool().ok_or("missing \"cable\"")?;
+    for output in [true, false] {
+        let want = args[if output { "output" } else { "input" }].as_str().unwrap_or("");
+        let list = devices(output).map_err(|e| e.message())?;
+        let find = |part: &str| list.iter().find(|d| d.1.contains(part)).map(|d| d.0.clone());
+        let mut before = BEFORE.lock().unwrap();
+        let slot = if output { &mut before.0 } else { &mut before.1 };
+        if cable && want.is_empty() {
+            continue; // "leave it as it is"
+        }
+        if cable {
+            let id = find(want).ok_or(format!("no device named \"{want}\""))?;
+            let now = list.iter().find(|d| d.2).map(|d| d.0.clone());
+            if now.as_deref() != Some(id.as_str()) {
+                *slot = now;
+            }
+            set_default(&id)?;
+        } else if !want.is_empty() {
+            set_default(&find(want).ok_or(format!("no device named \"{want}\""))?)?;
+        } else if let Some(id) = slot.take().filter(|id| list.iter().any(|d| &d.0 == id)) {
+            set_default(&id)?;
+        }
+    }
+    Ok(())
+}
+
+/// Makes the named microphone the default again when Windows moved on to another one (a USB mic that was unplugged and returned).
+/// Does nothing while that microphone is absent, so nothing else gets forced.
+fn keep_input(part: &str) -> Result<(), String> {
+    let list = devices(false).map_err(|e| e.message())?;
+    match list.iter().find(|d| d.1.contains(part)) {
+        Some(mic) if !mic.2 => set_default(&mic.0),
+        _ => Ok(()),
+    }
+}
+
+/// Friendly names of the input devices, for the "when the phone is connected" picker.
+pub fn input_names() -> Vec<String> {
+    devices(false).map(|list| list.into_iter().map(|d| d.1).collect()).unwrap_or_default()
+}
 /// Friendly names of the output devices, for the soundboard's device picker.
 pub fn output_names() -> Vec<String> {
     devices(true).map(|list| list.into_iter().map(|d| d.1).collect()).unwrap_or_default()
@@ -247,6 +293,8 @@ pub fn execute(action: &str, args: &Value) -> Result<Value, String> {
         "audio.get" => state().map_err(|e| e.message()),
         "audio.set" => set(args).map(|()| json!({})),
         "audio.device" => set_default(args["id"].as_str().ok_or("missing \"id\"")?).map(|()| json!({})),
+        "audio.keep" => keep_input(args["input"].as_str().ok_or("missing \"input\"")?).map(|()| json!({})),
+        "audio.profile" => profile(args).map(|()| json!({})),
         _ => Err(format!("unknown action \"{action}\"")),
     }
 }

@@ -168,8 +168,39 @@ impl Agent {
         self.live.lock().unwrap().online.contains_key(device)
     }
 
-    fn connected(&self, device: &str) {
-        *self.live.lock().unwrap().online.entry(device.to_string()).or_default() += 1;
+    fn connected(self: &Arc<Self>, device: &str) {
+        let first = {
+            let mut live = self.live.lock().unwrap();
+            let first = live.online.is_empty();
+            *live.online.entry(device.to_string()).or_default() += 1;
+            first
+        };
+        if first {
+            self.phone_audio(true);
+        }
+    }
+
+    /// With the option on, the PC's default input and output follow whether a phone is connected.
+    fn phone_audio(self: &Arc<Self>, cable: bool) {
+        if self.store.lock().unwrap().setting("phone_audio").as_deref() != Some("1") {
+            return;
+        }
+        let agent = self.clone();
+        std::thread::spawn(move || {
+            if !cable {
+                // A phone that drops and returns within seconds must not flip the PC's audio back and forth.
+                std::thread::sleep(Duration::from_secs(15));
+                if !agent.live.lock().unwrap().online.is_empty() {
+                    return;
+                }
+            }
+            let [phone_in, phone_out, home_in, home_out] = agent.store.lock().unwrap().phone_audio_devices();
+            let (input, output) = if cable { (phone_in, phone_out) } else { (home_in, home_out) };
+            let args = json!({ "cable": cable, "input": input, "output": output });
+            if let Err(e) = (agent.exec)("audio.profile", &args) {
+                eprintln!("could not switch the default audio devices: {e}");
+            }
+        });
     }
 
     fn active_app(&self) -> String {
@@ -192,15 +223,21 @@ impl Agent {
     }
 
     /// A lost connection must never leave a key, a button or a macro running.
-    fn disconnected(&self, device: &str) {
+    fn disconnected(self: &Arc<Self>, device: &str) {
         self.stop_macros(device);
         self.release(device);
-        let mut live = self.live.lock().unwrap();
-        if let Some(count) = live.online.get_mut(device) {
-            *count -= 1;
-            if *count == 0 {
-                live.online.remove(device);
+        let none_left = {
+            let mut live = self.live.lock().unwrap();
+            if let Some(count) = live.online.get_mut(device) {
+                *count -= 1;
+                if *count == 0 {
+                    live.online.remove(device);
+                }
             }
+            live.online.is_empty()
+        };
+        if none_left {
+            self.phone_audio(false);
         }
     }
 
@@ -770,6 +807,38 @@ mod tests {
         assert_eq!(seen.lock().unwrap()["clientSecret"], "sec");
         assert_eq!(agent.store.lock().unwrap().discord().2, json!({"access_token": "t"}));
         assert_eq!(permission("discord.leave"), Some("audio"));
+    }
+
+    #[test]
+    fn the_pcs_audio_follows_the_phone_only_when_the_option_is_on() {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let log = seen.clone();
+        let exec: Executor = Box::new(move |action, args| {
+            log.lock().unwrap().push(format!("{action} {}", args["cable"]));
+            Ok(json!({}))
+        });
+        let agent = Agent::new(Store::in_memory().unwrap(), exec);
+        paired(&agent);
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(seen.lock().unwrap().is_empty(), "off by default");
+
+        let agent = {
+            let log = seen.clone();
+            let exec: Executor = Box::new(move |action, args| {
+                log.lock().unwrap().push(format!("{action} {}", args["cable"]));
+                Ok(json!({}))
+            });
+            Agent::new(Store::in_memory().unwrap(), exec)
+        };
+        agent.store.lock().unwrap().set_setting("phone_audio", "1").unwrap();
+        paired(&agent);
+        for _ in 0..200 {
+            if !seen.lock().unwrap().is_empty() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(*seen.lock().unwrap(), ["audio.profile true"]);
     }
 
     #[test]
