@@ -107,6 +107,7 @@ $("log-details").ontoggle = async () => {
 let shown;
 async function refresh() {
   const state = await invoke("overview");
+  window.syncDeck?.(state.deckRev);
   const snapshot = JSON.stringify(state);
   if (snapshot === shown) return; // re-rendering would drop keyboard focus
   shown = snapshot;
@@ -118,7 +119,7 @@ async function refresh() {
     host.replaceChildren(...state.addresses.map((a) => new Option(a, a)));
   }
   $("pair").disabled = !state.addresses.length;
-  list($("devices"), state.devices, "Belum ada.", (d) => d.name || "(tanpa nama)", (d) => `Terakhir tersambung ${d.last_seen} UTC`,
+  list($("devices"), state.devices, "Belum ada.", (d) => d.name || "(tanpa nama)", (d) => (d.online ? "● Tersambung sekarang" : `Terakhir tersambung ${d.last_seen} UTC`),
     "Cabut", (d) => invoke("revoke", { id: d.id }));
   state.devices.forEach((device, i) => $("devices").children[i].firstChild.append(permissions(state.permissions, device)));
   renderSounds(state);

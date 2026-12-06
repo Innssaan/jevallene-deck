@@ -16,6 +16,7 @@ import 'library.dart';
 import 'live.dart';
 import 'presets.dart';
 import 'profiles_screen.dart';
+import 'screen.dart';
 import 'theme.dart';
 import 'wheel.dart';
 
@@ -37,6 +38,7 @@ class DeckScreen extends StatefulWidget {
 class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
   DeckClient get _client => widget.client;
   Library? _library;
+  int? _rev; // of the deck held here; null with a PC app too old to send it
   var _page = 'home';
   var _direction = 1; // which way the last page turn went, for the slide
   var _wasOnline = false;
@@ -154,6 +156,12 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     _activeApp = '${status['app'] ?? ''}';
     if (status['macroError'] != null) _say('Macro berhenti: ${status['macroError']}');
+    final rev = status['rev'] as int?;
+    // Changed on the PC. Not while a dialog is open: it holds a button of the deck being replaced.
+    if (rev != null && _rev != null && rev > _rev! && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      await _load();
+      return;
+    }
     if (_editing) return;
     final switched = _autoSwitch.apply(library, _activeApp);
     if (switched != null) {
@@ -173,9 +181,16 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
 
   Future<void> _load() async {
     try {
-      final raw = (await _client.command('deck.get'))['deck'];
-      final library = Library.fromJson(raw as Map<String, dynamic>?);
+      final answer = await _client.command('deck.get');
+      final raw = answer['deck'] as Map<String, dynamic>?;
+      final library = Library.fromJson(raw);
+      // An automatic profile switch is not saved, so a reload must not undo it.
+      final active = _library?.active;
+      if (library.profiles.any((p) => p.id == active)) library.active = active!;
+      _rev = answer['rev'] as int?;
       if (mounted) setState(() => _library = library);
+      // So the PC's editor has something to show before the first change.
+      if (raw == null && mounted) await _edit(() {});
       await _loadIcons();
     } catch (e) {
       _say('Gagal memuat deck: $e');
@@ -224,7 +239,10 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
       if (utf8.encode(jsonEncode(json)).length > _maxLibraryBytes) {
         throw 'deck terlalu besar, kurangi gambar tombol';
       }
-      await _client.command('deck.set', {'deck': json});
+      final base = _rev;
+      // Counted before the reply, so a second change made meanwhile is not taken for a stale one.
+      if (base != null) _rev = base + 1;
+      await _client.command('deck.set', {'deck': json, 'rev': ?base});
     } catch (e) {
       _say('Perubahan tidak tersimpan: $e');
       await _load();
@@ -279,6 +297,14 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
       case 'page.step':
         _turn(button.args['direction'] as int);
         return null;
+      case 'screen.brightness':
+        try {
+          await setBrightness(button.args['level'] as int);
+          return true;
+        } catch (e) {
+          _say('${button.label}: $e');
+          return false;
+        }
       case 'screen.off':
         // Black until tapped: the phone stays connected and an OLED panel draws almost nothing.
         await showGeneralDialog<void>(

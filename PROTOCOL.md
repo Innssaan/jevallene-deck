@@ -96,3 +96,7 @@ to an address whose certificate matches the pinned fingerprint.
 Steps are the actions above (except `macro.*` and `deck.*`) plus `delay {ms}`, `stop`, `set {name, value}`,
 `repeat {times, steps}`, `if {app} or {var, equals}, then, else`. Limits: 1000 actions, 10 minutes, depth 5,
 repeat 100, 4 running macros per device. Every step passes the same permission check as a button.
+
+## Deck revision
+
+`deck.get` returns `rev`; `status` reports the current `rev`; `deck.set` accepts `rev` (the one it was based on), returns the new one, and is refused when stale. `macro.run` with `again: "stop"` stops a running macro with the same steps instead of starting another.

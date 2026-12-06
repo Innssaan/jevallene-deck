@@ -19,6 +19,10 @@ DeckButton _volume(String label, String exe) =>
 
 /// Built fresh on every call, so an added button never shares its settings with the next one.
 Map<String, List<DeckButton>> presets() => {
+      'Layar HP': [
+        _p('Layar redup', 'screen.brightness', {'level': 5}, 'brightness', 0),
+        _p('Layar normal', 'screen.brightness', {'level': -1}, 'brightness', 1),
+      ],
       'Windows': [
         _k('Desktop', 'win+d', 'desktop'),
         _k('Explorer', 'win+e', 'folder'),

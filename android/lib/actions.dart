@@ -93,7 +93,10 @@ const buttonActions = <String, (String, List<Field>)>{
     [Field('source', 'Nama source', 'text'), Field('scene', 'Scene (kosong = aktif)', 'text', optional: true)]
   ),
   'obs.mute': ('OBS: bisu audio', [Field('input', 'Nama input audio', 'text')]),
-  'macro.run': ('Macro', []),
+  'macro.run': (
+    'Macro',
+    [Field('again', 'Ditekan lagi saat masih berjalan', 'choice', options: {'stop': 'Hentikan macro ini'}, optional: true)]
+  ),
   'macro.stop': ('Hentikan semua macro', []),
   'text.type': (
     'Ketik teks',
@@ -146,6 +149,13 @@ const buttonActions = <String, (String, List<Field>)>{
     [Field('direction', 'Arah', 'choice', options: {1: 'Berikutnya', -1: 'Sebelumnya'}, initial: 1)]
   ),
   'screen.off': ('Redupkan layar HP', []),
+  'screen.brightness': (
+    'Kecerahan layar HP',
+    [
+      Field('level', 'Kecerahan', 'choice',
+          options: {-1: 'Ikut pengaturan HP', 100: '100%', 60: '60%', 30: '30%', 5: '5%'}, initial: 60)
+    ]
+  ),
   'wheel': ('Roda aksi', []),
   'folder': ('Folder', []),
   'page': ('Pindah halaman', [Field('page', 'Halaman', 'page')]),
@@ -169,7 +179,7 @@ const _controls = <String, (String, List<Field>)>{
 
 const _notInMacro = {
   'trackpad', 'folder', 'page', 'macro.run', 'macro.stop', 'toggle', 'dial', 'nowplaying', 'monitor', 'clock', //
-  'timer', 'stopwatch', 'counter', 'profile', 'random', 'page.step', 'screen.off', 'wheel',
+  'timer', 'stopwatch', 'counter', 'profile', 'random', 'page.step', 'screen.off', 'screen.brightness', 'wheel',
 };
 
 final macroActions = <String, (String, List<Field>)>{

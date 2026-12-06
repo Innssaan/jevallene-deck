@@ -18,12 +18,14 @@ Tanda [x] = kode selesai, belum tentu teruji di perangkat asli.
 - [x] 14. Tombol acak, ketuk dua kali dan tahan per tombol, halaman berikut/sebelum, redupkan layar HP, tombol
   jendela/monitor, tanda baca di shortcut, tambah satu folder suara sekaligus
 - [x] 20. Tombol sematan di semua halaman, tanda aplikasi sedang berjalan, roda aksi, jalan otomatis saat Windows menyala
+- [x] 21. Atur tombol dari PC (seret dan lepas), ekspor/impor halaman, kecerahan layar HP, status HP tersambung,
+  tekan lagi untuk menghentikan satu macro
 - [x] 13. Halaman berjenis (Microphone, Audio, Media, Soundboard, OBS, Trackpad) dengan judul, panah, dan titik
 
 ## Dibandingkan Stream Deck (belum ada)
 
-Plugin dan Marketplace (ribuan integrasi pihak ketiga), mengatur tombol dari PC dengan seret dan lepas,
-kecerahan layar HP, bagikan satu profil/tombol sebagai file.
+Plugin dan Marketplace (ribuan integrasi pihak ketiga). Editor di PC belum bisa membuat macro, roda, folder,
+halaman baru, atau mengatur sematan (masih dari HP).
 
 ## Belum diuji di perangkat asli
 
@@ -31,8 +33,7 @@ Tombol/mouse sungguhan, ubah volume/perangkat, bunyi soundboard, OBS asli, mDNS,
 
 ## Belum dibuat
 
-Batalkan satu macro saja (stop menghentikan semua),
-putuskan perangkat tanpa mencabut dan status online, pengaturan ukuran/latar tombol, log diagnostik,
+Putuskan perangkat tanpa mencabut (HP akan langsung menyambung lagi), pengaturan ukuran/latar tombol, log diagnostik,
 installer, tanda tangan rilis, fitur pasca-MVP PRD.
 
 Di luar jangkauan: routing audio per aplikasi (Windows tidak punya API publik).

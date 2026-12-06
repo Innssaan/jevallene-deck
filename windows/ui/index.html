@@ -5,6 +5,7 @@
 <style>
   :root { color-scheme: dark; --glass: rgba(255, 255, 255, 0.055); --edge: rgba(255, 255, 255, 0.12); --accent: #9db8ff; }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body {
     margin: 0; padding: 28px; min-height: 100vh; color: #f2f4fa; font: 14px/1.55 "Segoe UI Variable", "Segoe UI", sans-serif;
     background:
@@ -59,9 +60,53 @@
   ol { padding-left: 18px; margin: 6px 0; color: #98a1b8; }
   ol li { display: list-item; padding: 3px 0; border: 0; }
   ol li + li { border: 0; }
+  #editor-grid { display: grid; gap: 10px; margin-top: 12px; touch-action: none; user-select: none; }
+  button.key { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px; overflow: hidden; border-radius: 16px; cursor: grab; }
+  button.key img { width: 38px; height: 38px; object-fit: contain; pointer-events: none; }
+  button.key span, button.key small { pointer-events: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  button.key small { font-size: 11px; }
+  button.key.empty { color: #6d7590; font-size: 22px; background: rgba(255, 255, 255, 0.03); }
+  button.on { outline: 2px solid var(--accent); }
+  button.swatch { width: 28px; height: 28px; padding: 0; border-radius: 50%; }
+  button.swatch:hover:enabled { filter: brightness(1.4); }
+  #editor:hover { transform: none; }
+  #edit-colors { margin: 0; }
 </style>
 <h1>Jevallene Deck</h1>
 <p id="error" role="alert"></p>
+<section id="editor">
+  <h2>Atur tombol</h2>
+  <p id="editor-empty">Deck belum tersimpan. Sambungkan HP sekali, lalu deck muncul di sini.</p>
+  <div id="editor-body" hidden>
+    <div class="row">
+      <select id="editor-profile" aria-label="Profil"></select>
+      <button type="button" id="page-export">Ekspor halaman…</button>
+      <button type="button" id="page-import">Impor halaman…</button>
+    </div>
+    <div class="row" id="editor-tabs"></div>
+    <div id="editor-grid"></div>
+    <p><small>Seret tombol untuk memindahkan atau menukar. Klik tombol untuk mengubahnya, klik + untuk menambah.</small></p>
+    <form id="editor-edit" hidden>
+      <input id="edit-label" aria-label="Label tombol" required />
+      <span id="edit-colors" class="row"></span>
+      <button>Simpan label</button>
+      <button type="button" id="edit-remove">Hapus tombol</button>
+    </form>
+    <form id="editor-new" hidden>
+      <select id="new-kind" aria-label="Jenis">
+        <option value="launch">Buka aplikasi</option>
+        <option value="app.close">Tutup aplikasi</option>
+        <option value="key">Shortcut keyboard</option>
+        <option value="text.type">Ketik teks</option>
+        <option value="sound.play">Putar suara</option>
+      </select>
+      <select id="new-target" aria-label="Sasaran"></select>
+      <input id="new-keys" class="wide" aria-label="Shortcut atau teks" />
+      <input id="new-label" placeholder="Label (boleh kosong)" aria-label="Label" />
+      <button>Tambah</button>
+    </form>
+  </div>
+</section>
 <main>
 <section>
   <h2>Pasangkan HP</h2>
@@ -150,5 +195,7 @@
   </details>
 </section>
 </main>
+<script src="deck-core.js"></script>
+<script src="editor.js"></script>
 <script src="main.js"></script>
 </html>

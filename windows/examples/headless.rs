@@ -48,6 +48,17 @@ async fn main() -> store::Result<()> {
         offer.token
     );
     println!("PIN {}", offer.pin);
+    // Creating the file "jv-edit" in the temp folder stands in for an edit made in the PC window.
+    let editor = agent.clone();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        let flag = std::env::temp_dir().join("jv-edit");
+        if std::fs::remove_file(flag).is_ok() {
+            let (mut deck, rev) = editor.deck();
+            deck["profiles"][0]["deck"]["pages"][0]["buttons"][0]["label"] = json!("Dari PC");
+            println!("EDIT {:?}", editor.set_deck(&deck, Some(rev)));
+        }
+    });
     server::serve(agent, server::tls_acceptor(&identity)?, listener).await;
     Ok(())
 }

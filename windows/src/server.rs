@@ -30,6 +30,8 @@ const MAX_CONNECTIONS: usize = 32;
 /// Large enough for a deck with the user's own button pictures.
 const MAX_FRAME: usize = 4 * 1024 * 1024;
 const MAX_MACROS: usize = 4;
+/// The phone refuses to save more than this; the PC editor is held to the same.
+pub const MAX_DECK: usize = 3_500_000;
 
 type Outcome = std::result::Result<Value, String>;
 /// Everything that touches Windows goes through this, so tests can replace it.
@@ -61,6 +63,7 @@ struct Guard {
 struct Running {
     device: String,
     cancel: Arc<AtomicBool>,
+    steps: Value,
 }
 
 #[derive(Default)]
@@ -69,6 +72,8 @@ struct Live {
     held: HashMap<String, Vec<(String, Value)>>,
     macros: HashMap<u64, Running>,
     macro_errors: HashMap<String, String>,
+    /// Open, signed-in connections per device.
+    online: HashMap<String, usize>,
 }
 
 pub struct Agent {
@@ -76,6 +81,8 @@ pub struct Agent {
     guard: Mutex<Guard>,
     live: Mutex<Live>,
     runs: AtomicU64,
+    /// Counts deck changes, so an out-of-date phone or PC window cannot overwrite a newer deck.
+    deck_rev: AtomicU64,
     exec: Executor,
 }
 
@@ -105,8 +112,42 @@ impl Agent {
             guard: Mutex::default(),
             live: Mutex::default(),
             runs: AtomicU64::new(0),
+            deck_rev: AtomicU64::new(1),
             exec,
         })
+    }
+
+    /// The stored deck (null before the first save) and its revision.
+    pub fn deck(&self) -> (Value, u64) {
+        let store = self.store.lock().unwrap();
+        let deck = store.deck().and_then(|d| serde_json::from_str(&d).ok()).unwrap_or(Value::Null);
+        (deck, self.deck_rev.load(Ordering::SeqCst))
+    }
+
+    /// `base` is the revision the change was made from; a stale one is refused.
+    pub fn set_deck(&self, deck: &Value, base: Option<u64>) -> std::result::Result<u64, String> {
+        if !(deck["pages"].is_array() || deck["profiles"].is_array()) {
+            return Err("invalid deck".into());
+        }
+        let text = deck.to_string();
+        if text.len() > MAX_DECK {
+            return Err("deck terlalu besar".into());
+        }
+        // The store lock also keeps the check and the write together.
+        let store = self.store.lock().unwrap();
+        if base.is_some_and(|b| b != self.deck_rev.load(Ordering::SeqCst)) {
+            return Err("deck sudah diubah di tempat lain".into());
+        }
+        store.set_deck(&text).map_err(|e| e.to_string())?;
+        Ok(self.deck_rev.fetch_add(1, Ordering::SeqCst) + 1)
+    }
+
+    pub fn is_online(&self, device: &str) -> bool {
+        self.live.lock().unwrap().online.contains_key(device)
+    }
+
+    fn connected(&self, device: &str) {
+        *self.live.lock().unwrap().online.entry(device.to_string()).or_default() += 1;
     }
 
     fn active_app(&self) -> String {
@@ -132,6 +173,13 @@ impl Agent {
     fn disconnected(&self, device: &str) {
         self.stop_macros(device);
         self.release(device);
+        let mut live = self.live.lock().unwrap();
+        if let Some(count) = live.online.get_mut(device) {
+            *count -= 1;
+            if *count == 0 {
+                live.online.remove(device);
+            }
+        }
     }
 
     fn start_macro(self: &Arc<Self>, device: &str, args: &Value) -> Outcome {
@@ -141,10 +189,21 @@ impl Agent {
         let cancel = Arc::new(AtomicBool::new(false));
         {
             let mut live = self.live.lock().unwrap();
+            // "again": "stop" makes a second press of the same key end it.
+            if args["again"] == "stop" {
+                let mut stopped = false;
+                for run in live.macros.values().filter(|r| r.device == device && r.steps == steps) {
+                    run.cancel.store(true, Ordering::SeqCst);
+                    stopped = true;
+                }
+                if stopped {
+                    return Ok(json!({ "stopped": true }));
+                }
+            }
             if live.macros.values().filter(|r| r.device == device).count() >= MAX_MACROS {
                 return Err("too many macros are running".into());
             }
-            live.macros.insert(id, Running { device: device.into(), cancel: cancel.clone() });
+            live.macros.insert(id, Running { device: device.into(), cancel: cancel.clone(), steps: steps.clone() });
             live.macro_errors.remove(device);
         }
         self.store.lock().unwrap().audit(Some(device), "macro run");
@@ -241,7 +300,8 @@ impl Agent {
                 let app = self.active_app();
                 let mut live = self.live.lock().unwrap();
                 let running = live.macros.values().filter(|r| r.device == device).count();
-                Ok(json!({"app": app, "macros": running, "macroError": live.macro_errors.remove(device)}))
+                let rev = self.deck_rev.load(Ordering::SeqCst);
+                Ok(json!({"app": app, "macros": running, "macroError": live.macro_errors.remove(device), "rev": rev}))
             }
             _ => self.perform(device, device, action, args),
         }
@@ -298,16 +358,10 @@ impl Agent {
                 Ok(json!({ "ids": ids }))
             }
             "deck.get" => {
-                let deck = store().deck().and_then(|d| serde_json::from_str::<Value>(&d).ok());
-                Ok(json!({ "deck": deck }))
+                let (deck, rev) = self.deck();
+                Ok(json!({ "deck": deck, "rev": rev }))
             }
-            "deck.set" => {
-                if !(args["deck"]["pages"].is_array() || args["deck"]["profiles"].is_array()) {
-                    return Err("invalid deck".into());
-                }
-                store().set_deck(&args["deck"].to_string()).map_err(|e| e.to_string())?;
-                Ok(json!({}))
-            }
+            "deck.set" => Ok(json!({ "rev": self.set_deck(&args["deck"], args["rev"].as_u64())? })),
             "launch" | "app.close" => {
                 let id = args["appId"].as_str().ok_or("missing \"appId\"")?;
                 let path = store().app_path(id).ok_or("not in the allowed list")?;
@@ -408,6 +462,7 @@ fn handle(agent: &Arc<Agent>, from: IpAddr, device: &mut Option<String>, text: &
         ("auth", None) => {
             if agent.store.lock().unwrap().check_device(field("deviceId"), field("credential")) {
                 *device = Some(field("deviceId").to_string());
+                agent.connected(field("deviceId"));
                 (frame(id, "auth.ok", json!({})), false)
             } else {
                 (error(id, "unauthorized", "unknown or revoked device"), true)
@@ -508,6 +563,37 @@ mod tests {
 
     fn key(agent: &Arc<Agent>, device: &mut Option<String>, id: &str) -> Value {
         say(agent, device, id, "command", json!({"action": "key", "args": {"keys": "a"}})).0
+    }
+
+    #[test]
+    fn a_stale_deck_never_overwrites_a_newer_one() {
+        let (agent, _) = agent();
+        let mut device = paired(&agent);
+        assert!(agent.is_online(device.as_deref().unwrap()));
+        let set = |device: &mut Option<String>, id: &str, rev: u64| {
+            say(&agent, device, id, "command", json!({"action": "deck.set", "args": {"deck": {"pages": []}, "rev": rev}})).0
+        };
+        assert_eq!(set(&mut device, "1", 1)["payload"]["rev"], 2);
+        assert_eq!(agent.set_deck(&json!({"pages": [1]}), Some(2)), Ok(3));
+        assert_eq!(set(&mut device, "2", 2)["type"], "error");
+        assert_eq!(agent.deck().0["pages"][0], 1);
+        agent.disconnected(device.as_deref().unwrap());
+        assert!(!agent.is_online(device.as_deref().unwrap()));
+    }
+
+    #[test]
+    fn pressing_again_stops_only_that_macro() {
+        let (agent, _) = agent();
+        let mut device = paired(&agent);
+        let wait = json!([{"action": "delay", "args": {"ms": 5000}}]);
+        let mut run = |id: &str, args: Value| say(&agent, &mut device, id, "command", json!({"action": "macro.run", "args": args})).0["payload"].clone();
+        assert!(run("1", json!({"steps": wait, "again": "stop"}))["runId"].is_number());
+        let other = json!([{"action": "delay", "args": {"ms": 4000}}]);
+        assert!(run("2", json!({"steps": other, "again": "stop"}))["runId"].is_number());
+        assert_eq!(run("3", json!({"steps": wait, "again": "stop"}))["stopped"], true);
+        let live = agent.live.lock().unwrap();
+        let cancelled: Vec<bool> = live.macros.values().map(|r| r.cancel.load(std::sync::atomic::Ordering::SeqCst)).collect();
+        assert_eq!(cancelled.iter().filter(|c| **c).count(), 1);
     }
 
     #[test]

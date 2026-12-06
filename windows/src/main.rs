@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use jevallene_agent::{audio, input, server, sound, store, system};
+use jevallene_agent::{audio, icons, input, server, sound, store, system};
 use serde_json::{json, Value};
 use std::{path::Path, sync::Arc};
 use tauri::{
@@ -57,6 +57,8 @@ fn addresses() -> Vec<String> {
 
 #[tauri::command]
 fn overview(app: State<App>) -> Result<Value, String> {
+    // Before the store lock: deck() takes it too.
+    let rev = app.agent.deck().1;
     let store = app.agent.store.lock().unwrap();
     Ok(json!({
         "fingerprint": app.fingerprint,
@@ -65,7 +67,10 @@ fn overview(app: State<App>) -> Result<Value, String> {
         "error": app.server_error,
         "dropped": *app.dropped.lock().unwrap(),
         "autostart": system::autostart(),
-        "devices": store.devices().map_err(|e| e.to_string())?,
+        "devices": store.devices().map_err(|e| e.to_string())?.iter().map(|d| {
+            json!({"id": d.id, "name": d.name, "last_seen": d.last_seen, "denied": d.denied, "online": app.agent.is_online(&d.id)})
+        }).collect::<Vec<_>>(),
+        "deckRev": rev,
         "apps": store.apps().map_err(|e| e.to_string())?,
         "sounds": store.sounds().map_err(|e| e.to_string())?,
         "outputs": audio::output_names(),
@@ -141,6 +146,45 @@ async fn pick(kind: String) -> Vec<String> {
 #[tauri::command]
 fn set_autostart(on: bool) -> Result<(), String> {
     system::set_autostart(on)
+}
+
+/// What the window's deck editor needs. Paths are not part of it.
+#[tauri::command]
+fn get_deck(app: State<App>) -> Result<Value, String> {
+    let (deck, rev) = app.agent.deck();
+    let store = app.agent.store.lock().unwrap();
+    let apps: Vec<_> = store.apps().map_err(|e| e.to_string())?.iter()
+        .map(|a| json!({"id": a.id, "name": a.name, "icon": icons::of(&a.path)}))
+        .collect();
+    let sounds: Vec<_> = store.sounds().map_err(|e| e.to_string())?.iter().map(|s| json!({"id": s.id, "name": s.name})).collect();
+    Ok(json!({"deck": deck, "rev": rev, "apps": apps, "sounds": sounds}))
+}
+
+#[tauri::command]
+fn save_deck(app: State<App>, deck: Value, rev: u64) -> Result<u64, String> {
+    app.agent.set_deck(&deck, Some(rev))
+}
+
+/// Asks where to save one page. False if the dialog was closed.
+#[tauri::command]
+async fn export_page(name: String, page: Value) -> Result<bool, String> {
+    let name: String = name.chars().filter(|c| c.is_alphanumeric() || " -_".contains(*c)).collect();
+    let Some(path) = rfd::FileDialog::new().add_filter("Halaman", &["json"]).set_file_name(format!("halaman-{name}.json")).save_file() else {
+        return Ok(false);
+    };
+    std::fs::write(path, page.to_string()).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+/// The chosen page file, parsed. The window checks its shape before using it.
+#[tauri::command]
+async fn import_page() -> Result<Option<Value>, String> {
+    let Some(path) = rfd::FileDialog::new().add_filter("Halaman", &["json"]).pick_file() else { return Ok(None) };
+    if std::fs::metadata(&path).map_err(|e| e.to_string())?.len() > server::MAX_DECK as u64 {
+        return Err("File halaman terlalu besar.".into());
+    }
+    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    serde_json::from_str(&text).map(Some).map_err(|_| "Bukan file halaman yang sah.".into())
 }
 
 #[tauri::command]
@@ -267,7 +311,7 @@ fn show(app: &tauri::AppHandle) {
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
-            overview, pair_offer, revoke, add_app, pick, test_sound, set_autostart, desktop_shortcuts, remove_app, set_permission, add_sound, update_sound, remove_sound,
+            overview, pair_offer, revoke, add_app, pick, test_sound, set_autostart, get_deck, save_deck, export_page, import_page, desktop_shortcuts, remove_app, set_permission, add_sound, update_sound, remove_sound,
             set_options, set_obs, audit_log, export_backup, import_backup
         ])
         .setup(|app| {
