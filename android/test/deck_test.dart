@@ -67,7 +67,8 @@ void main() {
           'id': 'app-discord',
           'name': 'Discord',
           'buttons': [
-            {'label': 'Bisu mic', 'action': 'key', 'args': {'keys': 'ctrl+shift+m'}, 'color': 0, 'slot': 0}
+            {'label': 'Bisu mic', 'action': 'key', 'args': {'keys': 'ctrl+shift+m'}, 'color': 0, 'slot': 0},
+            {'label': 'Tolak telepon', 'action': 'key', 'args': {'keys': 'esc'}, 'color': 0, 'slot': 1}
           ]
         },
         {'id': 'app-discord-chat', 'name': 'Discord chat', 'buttons': []}
@@ -77,6 +78,7 @@ void main() {
     expect(deck.pages.first.buttons.where((b) => b.label == 'Bisu mic').length, 1);
     expect(deck.pages.first.buttons.firstWhere((b) => b.label == 'Bisu mic').args['keys'], 'f17');
     expect(deck.pages.first.buttons.map((b) => b.slot).toSet().length, deck.pages.first.buttons.length);
+    expect(deck.pages.first.buttons.where((b) => b.args['keys'] == 'f19').length, 1);
     expect(deck.pages.first.buttons.length, 15);
     expect(Deck.fromJson(deck.toJson()).toJson(), deck.toJson());
   });

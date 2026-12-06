@@ -95,12 +95,12 @@ Map<String, List<DeckButton>> presets() => {
         _k('Cari chat', 'ctrl+k', 'search', 1),
         _k('Channel atas', 'alt+up', 'up', 4),
         _k('Channel bawah', 'alt+down', 'down', 4),
-        // F13-F18 do nothing until the same key is set under Discord > Settings > Keybinds.
+        // F13-F19 do nothing until the same key is set under Discord > Settings > Keybinds.
         _p('Tahan bisu (F14)', 'key.hold', {'keys': 'f14'}, 'mic_off', 3),
         _p('Prioritas (F15)', 'key.hold', {'keys': 'f15'}, 'star', 2),
         _k('Mode streamer (F16)', 'f16', 'camera', 4),
         _k('Angkat telepon', 'ctrl+enter', 'phone', 2),
-        _k('Tolak telepon', 'esc', 'call_end', 5),
+        _k('Tolak / keluar voice', 'f19', 'call_end', 5),
         _k('Server atas', 'ctrl+alt+up', 'up', 1),
         _k('Server bawah', 'ctrl+alt+down', 'down', 1),
       ],

@@ -31,7 +31,7 @@ otomatis, IP manual, banyak halaman, system tray.
 - Tampilan gaya kaca (glass) di HP dan PC.
 - Halaman siap pakai Discord, Spotify, YouTube (otomatis ada), serta Zoom, Google Meet, Teams, Game, VS Code, VLC, PowerPoint (Tambah halaman). Shortcut mengikuti bawaan aplikasinya; cek di Discord dengan Ctrl+/.
   Sebagian besar shortcut aplikasi hanya sampai bila jendela aplikasinya sedang di depan. Untuk Discord saat main
-  game, isi tombol yang sama di Discord: Settings, Keybinds (F13 tahan bicara, F14 tahan bisu, F15 prioritas, F16 mode streamer, F17 bisu mic, F18 deafen).
+  game, isi tombol yang sama di Discord: Settings, Keybinds (F13 tahan bicara, F14 tahan bisu, F15 prioritas, F16 mode streamer, F17 bisu mic, F18 deafen, F19 tolak telepon / keluar voice).
 - Satu tombol bisa punya aksi tambahan saat diketuk dua kali dan saat ditahan (atur di Ubah tombol; kalau sudah
   punya aksi tahan, ubah tombolnya lewat Mode ubah).
 - Tombol acak, halaman berikut/sebelum, redupkan layar HP, tombol pindah jendela antar monitor.
