@@ -171,10 +171,29 @@ class DeckPage {
   }
 }
 
+/// How many keys fit in the strip that stays on every page.
+const maxPinned = 5;
+
 class Deck {
   final List<DeckPage> pages;
   String layout;
-  Deck(this.pages, {this.layout = '5x3'});
+
+  /// Keys shown under every page.
+  final List<DeckButton> pinned;
+  Deck(this.pages, {this.layout = '5x3', List<DeckButton>? pinned}) : pinned = pinned ?? [];
+
+  /// False if the strip is full or the key is a folder, which belongs to its page.
+  bool pin(DeckPage page, DeckButton button) {
+    if (pinned.length >= maxPinned || button.action == 'folder') return false;
+    page.buttons.remove(button);
+    pinned.add(button);
+    return true;
+  }
+
+  void unpin(DeckPage page, DeckButton button) {
+    if (!pinned.remove(button)) return;
+    page.buttons.add(button..slot = page.firstFree());
+  }
 
   /// Throws on a malformed layout rather than silently dropping buttons.
   factory Deck.fromJson(Map<String, dynamic> j) {
@@ -188,7 +207,9 @@ class Deck {
     if (version < 5) _trimHome(pages);
     if (version < 6) _addKnobAndDiscord(pages);
     final layout = j['layout'];
-    return Deck(pages, layout: layouts.containsKey(layout) ? layout as String : '5x3');
+    return Deck(pages,
+        layout: layouts.containsKey(layout) ? layout as String : '5x3',
+        pinned: [for (final b in j['pinned'] as List? ?? const []) DeckButton.fromJson(b as Map<String, dynamic>)]);
   }
 
   factory Deck.initial() => Deck([
@@ -204,8 +225,12 @@ class Deck {
         ..._panelPages(),
       ]);
 
-  Map<String, dynamic> toJson() =>
-      {'v': 6, 'layout': layout, 'pages': [for (final p in pages) p.toJson()]};
+  Map<String, dynamic> toJson() => {
+        'v': 6,
+        'layout': layout,
+        'pages': [for (final p in pages) p.toJson()],
+        if (pinned.isNotEmpty) 'pinned': [for (final b in pinned) b.toJson()],
+      };
 
   Iterable<DeckPage> get topPages => pages.where((p) => p.parent == null);
 

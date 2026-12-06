@@ -115,6 +115,10 @@ class _ButtonEditorState extends State<ButtonEditor> {
             OutlinedButton(
                 onPressed: () => _steps('steps', 'Pilihan acak'),
                 child: Text('Atur pilihan (${(_args['steps'] as List? ?? const []).length})')),
+          if (_action == 'wheel')
+            OutlinedButton(
+                onPressed: () => _steps('steps', 'Isi roda'),
+                child: Text('Atur isi roda (${(_args['steps'] as List? ?? const []).length})')),
           if (_takesAlt)
             for (final (key, title) in [('double', 'Ketuk dua kali'), ('long', 'Tahan')])
               TextButton(

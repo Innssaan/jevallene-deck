@@ -22,7 +22,7 @@ const deckIcons = <String, IconData>{
   'next': Icons.skip_next_rounded, 'volume_up': Icons.volume_up_rounded,
   'volume_down': Icons.volume_down_rounded, 'mute': Icons.volume_off_rounded,
   'mic': Icons.mic_rounded, 'camera': Icons.videocam_rounded, 'record': Icons.fiber_manual_record_rounded,
-  'app': Icons.rocket_launch_rounded, 'folder': Icons.folder_rounded, 'web': Icons.public_rounded,
+  'wheel': Icons.donut_large_rounded, 'app': Icons.rocket_launch_rounded, 'folder': Icons.folder_rounded, 'web': Icons.public_rounded,
   'code': Icons.code_rounded, 'game': Icons.sports_esports_rounded, 'chat': Icons.forum_rounded,
   'music': Icons.music_note_rounded, 'mouse': Icons.mouse_rounded, 'scroll': Icons.swap_vert_rounded,
   'page': Icons.dashboard_rounded, 'keyboard': Icons.keyboard_rounded, 'star': Icons.star_rounded,
@@ -54,6 +54,7 @@ String defaultIcon(String action) => switch (action) {
       'mouse.scroll' => 'scroll',
       'launch' => 'app',
       'folder' => 'folder',
+      'wheel' => 'wheel',
       'key.hold' => 'keyboard',
       'mouse.hold' || 'mouse.move' || 'trackpad' => 'mouse',
       'app.close' => 'close',
@@ -94,6 +95,7 @@ class DeckKey extends StatefulWidget {
     this.onDouble,
     this.onLong,
     this.active = false,
+    this.running = false,
     this.value,
     this.level,
   });
@@ -109,6 +111,9 @@ class DeckKey extends StatefulWidget {
 
   /// Lights the key up (muted, recording, running).
   final bool active;
+
+  /// A green dot: the program is open on the PC.
+  final bool running;
 
   /// Large text drawn in place of the icon.
   final String? value;
@@ -184,7 +189,7 @@ class _DeckKeyState extends State<DeckKey> {
     final face = Semantics(
       button: true,
       label: widget.label,
-      value: widget.value,
+      value: widget.value ?? (widget.running ? 'sedang berjalan' : null),
       toggled: widget.active ? true : null,
       onIncrease: widget.onDial == null ? null : () => widget.onDial!(1),
       onDecrease: widget.onDial == null ? null : () => widget.onDial!(-1),
@@ -283,6 +288,16 @@ class _DeckKeyState extends State<DeckKey> {
                               fontWeight: FontWeight.w500)),
                     ]),
                   ),
+                  if (widget.running)
+                    Positioned(
+                      top: side * 0.09,
+                      right: side * 0.09,
+                      child: Container(
+                        width: side * 0.09,
+                        height: side * 0.09,
+                        decoration: const BoxDecoration(color: Colors.greenAccent, shape: BoxShape.circle),
+                      ),
+                    ),
                   if (_result != null)
                     ColoredBox(
                       color: Colors.black45,

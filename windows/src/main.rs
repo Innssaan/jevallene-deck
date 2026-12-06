@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use jevallene_agent::{audio, input, server, sound, store};
+use jevallene_agent::{audio, input, server, sound, store, system};
 use serde_json::{json, Value};
 use std::{path::Path, sync::Arc};
 use tauri::{
@@ -64,6 +64,7 @@ fn overview(app: State<App>) -> Result<Value, String> {
         "addresses": addresses(),
         "error": app.server_error,
         "dropped": *app.dropped.lock().unwrap(),
+        "autostart": system::autostart(),
         "devices": store.devices().map_err(|e| e.to_string())?,
         "apps": store.apps().map_err(|e| e.to_string())?,
         "sounds": store.sounds().map_err(|e| e.to_string())?,
@@ -135,6 +136,11 @@ async fn pick(kind: String) -> Vec<String> {
         _ => dialog.pick_file().into_iter().collect(),
     };
     picked.into_iter().filter_map(|p| p.to_str().map(String::from)).collect()
+}
+
+#[tauri::command]
+fn set_autostart(on: bool) -> Result<(), String> {
+    system::set_autostart(on)
 }
 
 #[tauri::command]
@@ -261,11 +267,17 @@ fn show(app: &tauri::AppHandle) {
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
-            overview, pair_offer, revoke, add_app, pick, test_sound, desktop_shortcuts, remove_app, set_permission, add_sound, update_sound, remove_sound,
+            overview, pair_offer, revoke, add_app, pick, test_sound, set_autostart, desktop_shortcuts, remove_app, set_permission, add_sound, update_sound, remove_sound,
             set_options, set_obs, audit_log, export_backup, import_backup
         ])
         .setup(|app| {
             app.manage(start().map_err(|e| e.to_string())?);
+            // Started by Windows at sign-in: stay in the tray.
+            if std::env::args().any(|a| a == "--hidden") {
+                if let Some(window) = app.get_webview_window("main") {
+                    window.hide()?;
+                }
+            }
             let open = MenuItem::with_id(app, "open", "Buka", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Keluar", true, None::<&str>)?;
             TrayIconBuilder::new()

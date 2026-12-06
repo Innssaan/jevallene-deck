@@ -44,6 +44,7 @@ Map<String, Map<String, dynamic>> queriesFor(Iterable<DeckButton> buttons) {
     if (group == 'audio' || b.action == 'dial') queries['audio.get'] = {};
     if (group == 'obs') queries['obs.status'] = {};
     if (b.action == 'monitor') queries['system.status'] = {};
+    if (b.action == 'launch' || b.action == 'app.close') queries['apps.running'] = {};
     if (b.action == 'nowplaying' || b.action == 'media.control') {
       queries['media.status'] = {if (b.args['app'] != null) 'app': b.args['app']};
     }
@@ -52,7 +53,10 @@ Map<String, Map<String, dynamic>> queriesFor(Iterable<DeckButton> buttons) {
 }
 
 class KeyLook {
-  const KeyLook({this.active = false, this.value, this.caption});
+  const KeyLook({this.active = false, this.value, this.caption, this.running = false});
+
+  /// The key's program has a window open on the PC.
+  final bool running;
 
   /// Lit up: muted, recording, running, on.
   final bool active;
@@ -125,6 +129,8 @@ KeyLook look(DeckButton b, Map<String, Map<String, dynamic>> state, KeyRuntime? 
       final audio = state['audio.get'];
       final devices = [...?audio?['outputs'] as List?, ...?audio?['inputs'] as List?];
       return KeyLook(active: devices.any((d) => d['id'] == args['id'] && d['default'] == true));
+    case 'launch' || 'app.close':
+      return KeyLook(running: (state['apps.running']?['ids'] as List?)?.contains(args['appId']) ?? false);
     case 'obs.stream':
       return KeyLook(active: obs?['streaming'] == true);
     case 'obs.record':

@@ -7,4 +7,5 @@ pub mod server;
 pub mod sound;
 pub mod store;
 pub mod system;
+pub mod target;
 pub mod icons;

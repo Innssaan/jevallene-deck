@@ -33,6 +33,12 @@ Map<String, List<DeckButton>> presets() => {
         _p('Batal mati', 'system.power', {'op': 'cancel'}, 'undo', 0),
       ],
       'Jendela dan monitor': [
+        _p('Roda jendela', 'wheel', {
+          'steps': [
+            for (final keys in ['win+up', 'win+right', 'win+shift+right', 'win+down', 'win+shift+left', 'win+left'])
+              {'action': 'key', 'args': {'keys': keys}},
+          ]
+        }, 'wheel', 4),
         _k('Ke monitor kiri', 'win+shift+left', 'left', 1),
         _k('Ke monitor kanan', 'win+shift+right', 'right', 1),
         _k('Mode layar', 'win+p', 'desktop', 4),

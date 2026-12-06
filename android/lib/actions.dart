@@ -146,6 +146,7 @@ const buttonActions = <String, (String, List<Field>)>{
     [Field('direction', 'Arah', 'choice', options: {1: 'Berikutnya', -1: 'Sebelumnya'}, initial: 1)]
   ),
   'screen.off': ('Redupkan layar HP', []),
+  'wheel': ('Roda aksi', []),
   'folder': ('Folder', []),
   'page': ('Pindah halaman', [Field('page', 'Halaman', 'page')]),
 };
@@ -168,7 +169,7 @@ const _controls = <String, (String, List<Field>)>{
 
 const _notInMacro = {
   'trackpad', 'folder', 'page', 'macro.run', 'macro.stop', 'toggle', 'dial', 'nowplaying', 'monitor', 'clock', //
-  'timer', 'stopwatch', 'counter', 'profile', 'random', 'page.step', 'screen.off',
+  'timer', 'stopwatch', 'counter', 'profile', 'random', 'page.step', 'screen.off', 'wheel',
 };
 
 final macroActions = <String, (String, List<Field>)>{
@@ -176,6 +177,9 @@ final macroActions = <String, (String, List<Field>)>{
   for (final e in buttonActions.entries)
     if (!_notInMacro.contains(e.key)) e.key: e.value,
 };
+
+/// More than this and the circle gets too crowded to hit.
+const maxWheel = 8;
 
 /// Held for as long as the finger is on the button.
 const holdActions = {'key.hold', 'mouse.hold', 'sound.hold'};
@@ -199,6 +203,10 @@ String? missing(String action, Map<String, dynamic> args) {
   if (action == 'if' && args['app'] == null && args['var'] == null) return 'Isi program aktif atau variabel.';
   if (action == 'macro.run' && (args['steps'] as List? ?? const []).isEmpty) return 'Tambahkan langkah macro.';
   if (action == 'random' && (args['steps'] as List? ?? const []).isEmpty) return 'Tambahkan pilihan langkahnya.';
+  if (action == 'wheel') {
+    final count = (args['steps'] as List? ?? const []).length;
+    if (count < 2 || count > maxWheel) return 'Isi roda 2 sampai $maxWheel pilihan.';
+  }
   if (action == 'toggle' && ['on', 'off'].any((k) => (args[k] as List? ?? const []).isEmpty)) {
     return 'Isi langkah untuk kedua keadaan.';
   }

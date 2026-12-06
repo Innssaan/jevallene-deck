@@ -21,6 +21,7 @@ async fn main() -> store::Result<()> {
             // Made-up state, so the phone's screens have something to show.
             Ok(match action {
                 "app.active" => json!({"app": "notepad.exe"}),
+                "app.running" => json!({"running": [true]}),
                 "audio.get" => json!({
                     "master": {"volume": 60, "muted": false}, "mic": {"volume": 80, "muted": true},
                     "outputs": [{"id": "o1", "name": "Speakers (uji)", "default": true}],

@@ -17,6 +17,7 @@ import 'live.dart';
 import 'presets.dart';
 import 'profiles_screen.dart';
 import 'theme.dart';
+import 'wheel.dart';
 
 /// The PC closes the connection on larger messages.
 const _maxLibraryBytes = 3500000;
@@ -49,6 +50,7 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
   var _polling = false;
   final _state = <String, Map<String, dynamic>>{};
   var _appIcons = <String, String>{}; // appId: picture from the PC
+  var _appNames = <String, String>{};
   final _retryAfter = <String, DateTime>{};
   // Keyed by the button itself: timers and counters start over when the deck is reloaded.
   final _runtime = <DeckButton, KeyRuntime>{};
@@ -94,7 +96,7 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
   void _advance() {
     if (!mounted || _library == null) return;
     final now = DateTime.now();
-    var moving = _current.buttons.any((b) => b.action == 'clock');
+    var moving = _visible.any((b) => b.action == 'clock');
     for (final MapEntry(key: button, value: run) in _runtime.entries) {
       if (!run.running) continue;
       moving = true;
@@ -115,7 +117,7 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
     if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
     final now = DateTime.now();
     var changed = false;
-    for (final MapEntry(key: query, value: args) in queriesFor(_current.buttons).entries) {
+    for (final MapEntry(key: query, value: args) in queriesFor(_visible).entries) {
       if (_retryAfter[query]?.isAfter(now) ?? false) continue;
       try {
         _state[query] = await _client.command(query, args);
@@ -185,10 +187,13 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
     try {
       final apps = (await _client.command('apps.list'))['apps'] as List;
       if (!mounted) return;
-      setState(() => _appIcons = {
+      setState(() {
+        _appNames = {for (final a in apps) a['id'] as String: a['name'] as String};
+        _appIcons = {
             for (final a in apps)
               if (a['icon'] != null) a['id'] as String: a['icon'] as String,
-          });
+        };
+      });
     } catch (_) {}
   }
 
@@ -200,6 +205,9 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
 
   DeckPage get _current =>
       _deck!.pages.firstWhere((p) => p.id == _page, orElse: () => _deck!.pages.first);
+
+  /// The keys on screen: this page's and the pinned ones.
+  Iterable<DeckButton> get _visible => [..._current.buttons, ..._deck!.pinned];
 
   bool get _canEdit {
     if (_client.state == LinkState.online && _library != null) return true;
@@ -263,6 +271,8 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
           _switchedBy = null;
         });
         return null;
+      case 'wheel':
+        return _wheel(button);
       case 'random':
         final steps = button.args['steps'] as List;
         return _fresh(_run(button.label, 'macro.run', {'steps': [steps[Random().nextInt(steps.length)]]}));
@@ -311,6 +321,22 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
       default:
         return _fresh(_run(button.label, button.action, button.args));
     }
+  }
+
+  Future<bool?> _wheel(DeckButton button) async {
+    final steps = (button.args['steps'] as List).cast<Map<String, dynamic>>();
+    var sounds = <Object?, Object?>{};
+    if (steps.any((s) => '${s['action']}'.startsWith('sound.'))) {
+      try {
+        sounds = {for (final s in (await _client.command('sound.list'))['sounds'] as List) s['id']: s['name']};
+      } catch (_) {} // the wheel then shows the kind of action
+    }
+    if (!mounted) return null;
+    final picked = await showWheel(context, button.label, [
+      for (final step in steps) wheelChoice(step, _appNames, sounds),
+    ]);
+    if (picked == null) return null;
+    return _fresh(_run(button.label, 'macro.run', {'steps': [steps[picked]]}));
   }
 
   /// Shows the effect of a press without waiting for the next poll.
@@ -413,6 +439,7 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
   Future<void> _buttonMenu(DeckButton button) async {
     HapticFeedback.selectionClick();
     final page = _current;
+    final pinned = _deck!.pinned.contains(button);
     final choice = await showModalBottomSheet<String>(
       context: context,
       builder: (context) => SafeArea(
@@ -420,8 +447,13 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
           for (final (id, text, icon) in [
             if (widgetActions.contains(button.action) && button.action != 'clock')
               ('reset', 'Reset', Icons.restart_alt_rounded),
-            ('edit', 'Ubah', Icons.edit_rounded),
-            ('copy', 'Duplikat', Icons.content_copy_rounded),
+            // A pinned key is unpinned first, then edited on its page like any other.
+            if (pinned) ('unpin', 'Lepas sematan ke halaman ini', Icons.push_pin_outlined),
+            if (!pinned) ...[
+              ('edit', 'Ubah', Icons.edit_rounded),
+              ('copy', 'Duplikat', Icons.content_copy_rounded),
+              if (button.action != 'folder') ('pin', 'Sematkan di semua halaman', Icons.push_pin_rounded),
+            ],
             ('delete', 'Hapus', Icons.delete_rounded),
           ])
             ListTile(
@@ -432,6 +464,12 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
     switch (choice) {
       case 'reset':
         setState(() => _runtime.remove(button));
+      case 'pin':
+        if (_deck!.pinned.length >= maxPinned) return _say('Paling banyak $maxPinned tombol disematkan.');
+        await _edit(() => _deck!.pin(page, button));
+      case 'unpin':
+        if (page.kind != 'grid') return _say('Buka halaman tombol dulu, lalu lepas sematannya.');
+        await _edit(() => _deck!.unpin(page, button));
       case 'edit':
         await _editButton(existing: button);
       case 'copy':
@@ -439,7 +477,7 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
       case 'delete':
         final extra = button.action == 'folder' ? ' beserta isi foldernya' : '';
         if (await _confirm('Hapus tombol "${button.label}"$extra?')) {
-          await _edit(() => _deck!.remove(page, button));
+          await _edit(() => pinned ? _deck!.pinned.remove(button) : _deck!.remove(page, button));
         }
     }
   }
@@ -730,24 +768,8 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
             ),
           );
         }
-        // Hold buttons keep the finger for themselves; edit them in edit mode.
         final holds = holdActions.contains(button.action) && !_editing;
-        final seen = look(button, _state, _runtime[button], DateTime.now());
-        final key = DeckKey(
-          // A different button in this slot must not inherit the previous check mark.
-          key: ObjectKey(button),
-          label: seen.caption ?? button.label,
-          active: seen.active,
-          value: seen.value,
-          level: button.action == 'dial' ? (audioTarget(button.args, _state['audio.get'])?['volume'] as num? ?? 0) / 100 : null,
-          onDial: button.action == 'dial' && !_editing ? (direction) => _dial(button, direction) : null,
-          icon: _iconOf(button),
-          color: button.color,
-          onPressed: () => _press(button),
-          onHold: holds ? (down) => _hold(button, down) : null,
-          onDouble: _extra(button, 'double'),
-          onLong: _extra(button, 'long'),
-        );
+        final key = _key(button, side);
         // A key with its own long press cannot also be dragged; edit mode brings dragging back.
         if (holds || _extra(button, 'long') != null) return key;
         return Semantics(
@@ -764,6 +786,46 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
       },
     );
   }
+
+  Widget _key(DeckButton button, double side) {
+    // Hold buttons keep the finger for themselves; edit them in edit mode.
+    final holds = holdActions.contains(button.action) && !_editing;
+    final seen = look(button, _state, _runtime[button], DateTime.now());
+    return DeckKey(
+      // A different button in this slot must not inherit the previous check mark.
+      key: ObjectKey(button),
+      label: seen.caption ?? button.label,
+      active: seen.active,
+      running: seen.running,
+      value: seen.value,
+      level: button.action == 'dial' ? (audioTarget(button.args, _state['audio.get'])?['volume'] as num? ?? 0) / 100 : null,
+      onDial: button.action == 'dial' && !_editing ? (direction) => _dial(button, direction) : null,
+      icon: _iconOf(button),
+      color: button.color,
+      onPressed: () => _press(button),
+      onHold: holds ? (down) => _hold(button, down) : null,
+      onDouble: _extra(button, 'double'),
+      onLong: _extra(button, 'long'),
+    );
+  }
+
+  /// The strip that stays under every page. Hold a key for its menu.
+  Widget _pinned(List<DeckButton> buttons) => LayoutBuilder(builder: (context, box) {
+        final landscape = MediaQuery.orientationOf(context) == Orientation.landscape;
+        final side = min(landscape ? 58.0 : 70.0, box.maxWidth / maxPinned - 10);
+        return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          for (final button in buttons)
+            Padding(
+              padding: const EdgeInsets.all(4),
+              child: SizedBox.square(
+                dimension: side,
+                child: holdActions.contains(button.action) || _extra(button, 'long') != null
+                    ? _key(button, side)
+                    : GestureDetector(onLongPress: () => _buttonMenu(button), child: _key(button, side)),
+              ),
+            ),
+        ]);
+      });
 
   Widget _grid(BoxConstraints box, DeckPage page) {
     final (wide, high) = layouts[_deck!.layout]!;
@@ -854,6 +916,7 @@ class _DeckScreenState extends State<DeckScreen> with WidgetsBindingObserver {
                       child: _slide(_current),
                     ),
             ),
+            if (deck != null && deck.pinned.isNotEmpty) _pinned(deck.pinned),
             if (top.length > 1 && parent == null)
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 for (final page in top)

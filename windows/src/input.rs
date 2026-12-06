@@ -164,29 +164,52 @@ fn active_app() -> String {
     process_name(pid)
 }
 
-/// Asks every visible window of a program to close, as clicking its X would. Nothing is killed.
-fn close_app(path: &str) -> Result<(), String> {
-    struct Search<'a> {
-        path: &'a str,
-        found: usize,
-    }
+/// Every visible window with the path of the program that owns it.
+fn windows_open() -> Vec<(HWND, String)> {
     unsafe extern "system" fn visit(window: HWND, data: LPARAM) -> i32 {
-        // SAFETY: data is the Search passed to EnumWindows below, which outlives the enumeration.
-        let search = unsafe { &mut *(data as *mut Search) };
-        if unsafe { IsWindowVisible(window) } != 0
-            && window_path(window).is_some_and(|p| p.eq_ignore_ascii_case(search.path))
-        {
-            unsafe { PostMessageW(window, WM_CLOSE, 0, 0) };
-            search.found += 1;
+        // SAFETY: data is the Vec passed to EnumWindows below, which outlives the enumeration.
+        let found = unsafe { &mut *(data as *mut Vec<(HWND, String)>) };
+        if unsafe { IsWindowVisible(window) } != 0 {
+            if let Some(path) = window_path(window) {
+                found.push((window, path));
+            }
         }
         1
     }
-    let mut search = Search { path, found: 0 };
+    let mut found: Vec<(HWND, String)> = Vec::new();
     // SAFETY: the callback only runs during this call.
-    unsafe { EnumWindows(Some(visit), &mut search as *mut Search as LPARAM) };
-    if search.found > 0 { Ok(()) } else { Err("that program has no open window".into()) }
+    unsafe { EnumWindows(Some(visit), &mut found as *mut Vec<(HWND, String)> as LPARAM) };
+    found
 }
 
+/// Asks every visible window of a program to close, as clicking its X would. Nothing is killed.
+fn close_app(path: &str) -> Result<(), String> {
+    let target = crate::target::of(path);
+    let mut found = 0;
+    for (window, program) in windows_open() {
+        if target.matches(&program) {
+            // SAFETY: posting to a window that has since gone only fails.
+            unsafe { PostMessageW(window, WM_CLOSE, 0, 0) };
+            found += 1;
+        }
+    }
+    if found > 0 { Ok(()) } else { Err("that program has no open window".into()) }
+}
+
+/// For each path, whether its program has a window open.
+fn running(paths: &Value) -> Result<Value, String> {
+    let open = windows_open();
+    let running: Vec<bool> = paths
+        .as_array()
+        .ok_or("missing \"paths\"")?
+        .iter()
+        .map(|path| {
+            let target = crate::target::of(path.as_str().unwrap_or_default());
+            open.iter().any(|(_, program)| target.matches(program))
+        })
+        .collect();
+    Ok(json!({ "running": running }))
+}
 /// `launch` and `app.close` receive a path that the server took from the allowlist, never from the phone.
 pub fn execute(action: &str, args: &Value) -> Result<Value, String> {
     if action.starts_with("audio.") {
@@ -203,6 +226,9 @@ pub fn execute(action: &str, args: &Value) -> Result<Value, String> {
     }
     if action.starts_with("system.") {
         return crate::system::execute(action, args);
+    }
+    if action == "app.running" {
+        return running(&args["paths"]);
     }
     if action == "app.active" {
         return Ok(json!({ "app": active_app() }));

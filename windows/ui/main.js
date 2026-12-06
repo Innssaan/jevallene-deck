@@ -122,6 +122,7 @@ async function refresh() {
     "Cabut", (d) => invoke("revoke", { id: d.id }));
   state.devices.forEach((device, i) => $("devices").children[i].firstChild.append(permissions(state.permissions, device)));
   renderSounds(state);
+  $("autostart").checked = state.autostart;
   if (state.dropped) $("dropped").textContent = state.dropped;
   const cable = state.outputs.find((name) => /cable input/i.test(name));
   $("cable").textContent = cable ? `Terdeteksi: ${cable}. Lanjutkan dari langkah 2.` : "Kabel virtual belum terdeteksi.";
@@ -188,6 +189,8 @@ const fillApp = ([path]) => {
 $("app-file").onclick = () => choose("program", fillApp);
 $("app-folder").onclick = () => choose("folder", fillApp);
 $("restore-pick").onclick = () => choose("backup", ([path]) => ($("restore-path").value = path));
+
+$("autostart").onchange = () => invoke("set_autostart", { on: $("autostart").checked }).catch(fail).finally(refresh);
 
 refresh().catch(fail);
 setInterval(() => refresh().catch(fail), 3000);

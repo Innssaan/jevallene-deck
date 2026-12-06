@@ -289,6 +289,14 @@ impl Agent {
                     .map(|a| json!({"id": a.id, "name": a.name, "icon": crate::icons::of(&a.path)}))
                     .collect::<Vec<_>>() }))
             }
+            // Like apps.list this only reads; ids go out, paths stay here.
+            "apps.running" => {
+                let apps = store().apps().map_err(|e| e.to_string())?;
+                let paths: Vec<&str> = apps.iter().map(|a| a.path.as_str()).collect();
+                let answer = (self.exec)("app.running", &json!({ "paths": paths }))?;
+                let ids: Vec<_> = apps.iter().enumerate().filter(|(i, _)| answer["running"][i] == true).map(|(_, a)| &a.id).collect();
+                Ok(json!({ "ids": ids }))
+            }
             "deck.get" => {
                 let deck = store().deck().and_then(|d| serde_json::from_str::<Value>(&d).ok());
                 Ok(json!({ "deck": deck }))

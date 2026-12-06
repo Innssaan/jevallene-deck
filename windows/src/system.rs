@@ -5,6 +5,7 @@ use windows_sys::Win32::{
     Foundation::FILETIME,
     System::{
         Power::SetSuspendState,
+        Registry::{RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ},
         Shutdown::LockWorkStation,
         SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX},
         Threading::GetSystemTimes,
@@ -62,7 +63,55 @@ fn shutdown(args: &[&str]) -> Result<(), String> {
     if status.success() { Ok(()) } else { Err("Windows refused (is a shutdown already pending?)".into()) }
 }
 
+const RUN_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+const RUN_NAME: &str = "Jevallene Deck";
+
+fn wide(text: &str) -> Vec<u16> {
+    text.encode_utf16().chain([0]).collect()
+}
+
+/// What Windows should start at sign-in: this very program, hidden in the tray.
+fn run_command() -> Result<String, String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    Ok(format!("\"{}\" --hidden", exe.display()))
+}
+
+fn stored(key: &str) -> Option<String> {
+    let mut buf = [0u16; 1024];
+    let mut bytes = std::mem::size_of_val(&buf) as u32;
+    // SAFETY: strings are NUL-terminated and the buffer length is passed with the buffer.
+    let code = unsafe {
+        RegGetValueW(HKEY_CURRENT_USER, wide(key).as_ptr(), wide(RUN_NAME).as_ptr(), RRF_RT_REG_SZ, std::ptr::null_mut(), buf.as_mut_ptr().cast(), &mut bytes)
+    };
+    (code == 0).then(|| String::from_utf16_lossy(&buf[..(bytes as usize / 2).saturating_sub(1)]))
+}
+
+fn store_run(key: &str, on: bool) -> Result<(), String> {
+    let (key, name) = (wide(key), wide(RUN_NAME));
+    // SAFETY: strings are NUL-terminated and the data length matches the data.
+    let code = unsafe {
+        if on {
+            let data = wide(&run_command()?);
+            RegSetKeyValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr(), REG_SZ, data.as_ptr().cast(), (data.len() * 2) as u32)
+        } else {
+            RegDeleteKeyValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr())
+        }
+    };
+    // 2: switching off something that was never on.
+    if code == 0 || (!on && code == 2) { Ok(()) } else { Err(format!("Windows menolak mengubah startup (kode {code})")) }
+}
+
+/// True only if sign-in starts this copy of the program, so an older version shows as off.
+pub fn autostart() -> bool {
+    stored(RUN_KEY).is_some_and(|c| run_command().is_ok_and(|mine| c == mine))
+}
+
+pub fn set_autostart(on: bool) -> Result<(), String> {
+    store_run(RUN_KEY, on)
+}
+
 pub fn execute(action: &str, args: &Value) -> Result<Value, String> {
+
     match action {
         "system.status" => Ok(json!({ "cpu": cpu(), "ram": ram() })),
         "system.power" => {
@@ -96,6 +145,19 @@ pub fn execute(action: &str, args: &Value) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Uses a key of its own: a test must not change what this PC starts.
+    #[test]
+    fn startup_entry_is_written_and_removed() {
+        let key = format!("Software\\JevalleneDeckTest{}", std::process::id());
+        store_run(&key, true).unwrap();
+        assert_eq!(stored(&key), Some(run_command().unwrap()));
+        store_run(&key, false).unwrap();
+        assert_eq!(stored(&key), None);
+        store_run(&key, false).unwrap();
+        // SAFETY: removes the empty key made above.
+        unsafe { windows_sys::Win32::System::Registry::RegDeleteKeyW(HKEY_CURRENT_USER, wide(&key).as_ptr()) };
+    }
 
     // A test must never lock, sleep or shut down this PC.
     #[test]
