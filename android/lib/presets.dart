@@ -85,22 +85,22 @@ Map<String, List<DeckButton>> presets() => {
         _p('Sedang diputar', 'nowplaying', {'app': 'spotify'}, 'music', 2),
         _p('Stop suara', 'sound.stop', {}, 'mute', 3),
       ],
-      // Set the same keys under Discord > Settings > Keybinds: those are global, while keys Discord only reads in its own window reach whatever app is in front.
+      // Mute, deafen and leave talk to Discord directly (connect it in the PC app). The F13-F16 keys need the same keybind in Discord > Settings > System.
       'Discord': [
-        _k('Bisu mic', 'f17', 'mic_off', 5),
-        _k('Deafen', 'f18', 'deafen', 5),
+        _p('Bisu mic', 'discord.mute', {'op': 'toggle'}, 'mic_off', 5),
+        _p('Deafen', 'discord.deafen', {'op': 'toggle'}, 'deafen', 5),
         _p('Tahan bicara (F13)', 'key.hold', {'keys': 'f13'}, 'talk', 2),
         _volume('Volume Discord', 'discord.exe'),
         _p('Bisu Discord', 'audio.set', {'target': 'app', 'app': 'discord.exe', 'mute': 'toggle'}, 'mute', 3),
         _k('Cari chat', 'ctrl+k', 'search', 1),
         _k('Channel atas', 'alt+up', 'up', 4),
         _k('Channel bawah', 'alt+down', 'down', 4),
-        // F13-F19 do nothing until the same key is set under Discord > Settings > Keybinds.
+        // F13-F16 do nothing until the same key is set under Discord > Settings > Keybinds.
         _p('Tahan bisu (F14)', 'key.hold', {'keys': 'f14'}, 'mic_off', 3),
         _p('Prioritas (F15)', 'key.hold', {'keys': 'f15'}, 'star', 2),
         _k('Mode streamer (F16)', 'f16', 'camera', 4),
         _k('Angkat telepon', 'ctrl+enter', 'phone', 2),
-        _k('Tolak / keluar voice', 'f19', 'call_end', 5),
+        _p('Tolak / keluar voice', 'discord.leave', {}, 'call_end', 5),
         _k('Server atas', 'ctrl+alt+up', 'up', 1),
         _k('Server bawah', 'ctrl+alt+down', 'down', 1),
       ],

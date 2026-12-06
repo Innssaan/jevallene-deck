@@ -92,6 +92,17 @@ submit("obs", async () => {
   await invoke("set_obs", { port: Number($("obs-port").value), password: $("obs-password").value });
   $("obs-password").value = "";
 });
+submit("discord", async () => {
+  await invoke("set_discord", { clientId: $("discord-id").value, secret: $("discord-secret").value });
+  $("discord-secret").value = "";
+});
+$("discord-link").onclick = async () => {
+  $("discord-state").textContent = "Menunggu Authorize di Discord…";
+  await invoke("link_discord").then(refresh, (e) => {
+    fail(e);
+    return refresh();
+  });
+};
 submit("restore", async () => {
   if (!confirm("Deck, daftar aplikasi, dan daftar suara saat ini akan diganti. Lanjutkan?")) return;
   const skipped = await invoke("import_backup", { path: $("restore-path").value });
@@ -131,6 +142,9 @@ async function refresh() {
   $("audit-days").value = state.auditDays;
   $("obs-port").value = state.obsPort;
   $("obs-password").placeholder = state.obsPasswordSet ? "tersimpan (kosongkan bila tidak diubah)" : "password WebSocket OBS";
+  $("discord-id").value = state.discordId;
+  $("discord-secret").placeholder = state.discordSecretSet ? "tersimpan (kosongkan bila tidak diubah)" : "Client Secret";
+  $("discord-state").textContent = state.discordLinked ? "Terhubung ke Discord." : "Belum terhubung.";
   list($("apps"), state.apps, "Belum ada.", (a) => a.name, (a) => a.path, "Hapus", (a) => invoke("remove_app", { id: a.id }));
 }
 

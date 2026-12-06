@@ -158,6 +158,22 @@
 </section>
 
 <section>
+  <h2>Discord</h2>
+  <p id="discord-state" role="status"></p>
+  <form id="discord">
+    <input id="discord-id" placeholder="Client ID" aria-label="Client ID Discord" required />
+    <input id="discord-secret" type="password" class="wide" aria-label="Client Secret Discord" />
+    <button>Simpan</button>
+  </form>
+  <div class="row"><button type="button" id="discord-link">Hubungkan Discord</button></div>
+  <ol>
+    <li>Buka discord.com/developers/applications, klik New Application, beri nama bebas.</li>
+    <li>Menu OAuth2: tambahkan Redirect <code>http://127.0.0.1</code>, lalu salin Client ID dan Client Secret (Reset Secret).</li>
+    <li>Tempel di sini, Simpan, lalu klik Hubungkan Discord dan tekan Authorize di Discord (cukup sekali).</li>
+  </ol>
+</section>
+
+<section>
   <h2>OBS Studio</h2>
   <form id="obs">
     <label>Port <input id="obs-port" type="number" min="1" max="65535" required /></label>

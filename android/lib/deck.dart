@@ -111,17 +111,23 @@ void _addKnobAndDiscord(List<DeckPage> pages) {
 }
 
 
-/// Mute, deafen and decline/leave moved from Discord's in-window shortcuts to global F17/F18/F19, which work whatever is in front.
-void _globalDiscordKeys(List<DeckPage> pages) {
-  const moved = {'Bisu mic': ('ctrl+shift+m', 'f17'), 'Deafen': ('ctrl+shift+d', 'f18'), 'Tolak telepon': ('esc', 'f19')};
+/// Mute, deafen and decline used Discord keybinds (in-window, then global F17-F19); they now talk to Discord directly.
+void _discordRpcKeys(List<DeckPage> pages) {
+  const actions = {
+    'Bisu mic': ('discord.mute', 'toggle'),
+    'Deafen': ('discord.deafen', 'toggle'),
+    'Tolak telepon': ('discord.leave', ''),
+    'Tolak / keluar voice': ('discord.leave', ''),
+  };
+  const oldKeys = ['ctrl+shift+m', 'f17', 'ctrl+shift+d', 'f18', 'esc', 'f19'];
   for (final b in pages.where((p) => p.id == 'app-discord').expand((p) => p.buttons)) {
-    final (old, now) = moved[b.label] ?? ('', '');
-    if (b.action != 'key' || b.args['keys'] != old) continue;
-    b.args['keys'] = now;
-    if (now == 'f19') b.label = 'Tolak / keluar voice';
+    final (action, op) = actions[b.label] ?? ('', '');
+    if (b.action != 'key' || action.isEmpty || !oldKeys.contains(b.args['keys'])) continue;
+    b.action = action;
+    b.args = {if (op.isNotEmpty) 'op': op};
+    if (action == 'discord.leave') b.label = 'Tolak / keluar voice';
   }
 }
-
 class DeckPage {
   final String id;
   String name;
@@ -213,7 +219,7 @@ class Deck {
     if (version < 4) _freshIcons(pages);
     if (version < 5) _trimHome(pages);
     // Before the preset keys are added, so a renamed key is not added a second time.
-    if (version < 9) _globalDiscordKeys(pages);
+    if (version < 10) _discordRpcKeys(pages);
     if (version < 6) _addKnobAndDiscord(pages);
     if (version < 7) pages.removeWhere((p) => p.id == 'app-discord-chat');
     final layout = j['layout'];
@@ -236,7 +242,7 @@ class Deck {
       ]);
 
   Map<String, dynamic> toJson() => {
-        'v': 9,
+        'v': 10,
         'layout': layout,
         'pages': [for (final p in pages) p.toJson()],
         if (pinned.isNotEmpty) 'pinned': [for (final b in pinned) b.toJson()],

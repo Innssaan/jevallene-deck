@@ -79,6 +79,8 @@ to an address whose certificate matches the pinned fingerprint.
 | `sound.play` | `{"id", "mode"?: "play" / "toggle" / "loop", "fadeIn"?, "fadeOut"?}` | `play` (default) restarts that sound from the start |
 | `sound.hold` | `{"id", "down": bool, "fadeIn"?, "fadeOut"?}` | |
 | `sound.queue` | `{"op": "add" / "remove" / "next" / "clear", "id"?, "index"?}` | |
+| `discord.mute`, `discord.deafen` | `{"op"?: "toggle" / "on" / "off"}` | Through Discord's local RPC; the PC adds the application credentials |
+| `discord.leave` | `{}` | Leaves the voice channel |
 | `sound.pause`, `sound.stop` | `{"id"?}` (none = all) | |
 | `sound.status` | | `{"playing", "queue"}` |
 | `media.control` | `{"app"?, "op": "play" / "pause" / "toggle" / "next" / "prev"}` | |

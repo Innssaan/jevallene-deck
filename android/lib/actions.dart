@@ -20,6 +20,7 @@ const _mouse = Field('button', 'Tombol mouse', 'choice',
 const _appId = Field('appId', 'Aplikasi', 'app');
 const _soundId = Field('id', 'Suara', 'sound');
 const _anySound = Field('id', 'Suara (kosong = semua)', 'sound', optional: true);
+const _discordToggle = Field('op', 'Perintah', 'choice', options: {'toggle': 'Bisu/bunyikan', 'on': 'Nyalakan', 'off': 'Matikan'}, initial: 'toggle');
 const _fadeIn = Field('fadeIn', 'Fade masuk (ms)', 'int', optional: true);
 const _fadeOut = Field('fadeOut', 'Fade keluar (ms)', 'int', optional: true);
 const _startStop = Field('op', 'Perintah', 'choice',
@@ -76,6 +77,9 @@ const buttonActions = <String, (String, List<Field>)>{
   ),
   'sound.pause': ('Jeda/lanjut suara', [_anySound]),
   'sound.stop': ('Hentikan suara', [_anySound]),
+  'discord.mute': ('Discord: bisu mic', [_discordToggle]),
+  'discord.deafen': ('Discord: deafen', [_discordToggle]),
+  'discord.leave': ('Discord: keluar voice', []),
   'media.control': (
     'Kontrol media',
     [

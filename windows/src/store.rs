@@ -346,6 +346,31 @@ impl Store {
         self.set_setting("obs_password", &hex(&dpapi(password.as_bytes(), true)?))
     }
 
+    fn protected(&self, key: &str) -> Option<String> {
+        self.setting(key).and_then(|v| unhex(&v)).and_then(|v| dpapi(&v, false).ok()).and_then(|v| String::from_utf8(v).ok())
+    }
+
+    fn set_protected(&self, key: &str, value: &str) -> Result<()> {
+        self.set_setting(key, &hex(&dpapi(value.as_bytes(), true)?))
+    }
+
+    /// The Discord application's Client ID, its secret and the saved sign-in token (Null if none). The last two are kept with DPAPI.
+    pub fn discord(&self) -> (String, String, Value) {
+        let token = self.protected("discord_token").and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
+        (self.setting("discord_id").unwrap_or_default(), self.protected("discord_secret").unwrap_or_default(), token)
+    }
+
+    /// New credentials mean the old sign-in no longer applies.
+    pub fn set_discord(&self, id: &str, secret: &str) -> Result<()> {
+        self.set_setting("discord_id", id)?;
+        self.set_protected("discord_secret", secret)?;
+        self.set_protected("discord_token", "null")
+    }
+
+    pub fn set_discord_token(&self, token: &Value) -> Result<()> {
+        self.set_protected("discord_token", &token.to_string())
+    }
+
     pub fn add_sound(&self, name: &str, path: &str) -> Result<()> {
         self.0.execute("INSERT INTO sounds(id, name, path) VALUES(?1, ?2, ?3)", params![random_hex(8), name, path])?;
         Ok(())

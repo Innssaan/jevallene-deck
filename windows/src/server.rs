@@ -142,6 +142,20 @@ impl Agent {
         Ok(self.deck_rev.fetch_add(1, Ordering::SeqCst) + 1)
     }
 
+    /// A Discord action. The application credentials and the token are the PC's; a refreshed token is saved.
+    pub fn discord(&self, action: &str, args: &Value) -> Outcome {
+        let (id, secret, token) = self.store.lock().unwrap().discord();
+        let mut full = args.as_object().cloned().unwrap_or_default();
+        full.insert("clientId".into(), json!(id));
+        full.insert("clientSecret".into(), json!(secret));
+        full.insert("token".into(), token);
+        let mut result = (self.exec)(action, &Value::Object(full))?;
+        if let Some(token) = result.as_object_mut().and_then(|o| o.remove("token")) {
+            self.store.lock().unwrap().set_discord_token(&token).map_err(|e| e.to_string())?;
+        }
+        Ok(result)
+    }
+
     pub fn is_online(&self, device: &str) -> bool {
         self.live.lock().unwrap().online.contains_key(device)
     }
@@ -384,6 +398,7 @@ impl Agent {
                 full.insert("password".into(), json!(password));
                 (self.exec)(action, &Value::Object(full))
             }
+            "discord.mute" | "discord.deafen" | "discord.leave" => self.discord(action, args),
             "sound.list" => {
                 let sounds = store().sounds().map_err(|e| e.to_string())?;
                 // Paths stay on the PC.
@@ -420,7 +435,7 @@ fn permission(action: &str) -> Option<&'static str> {
         ("key" | "mouse" | "text", _) => Some("input"),
         ("system", _) => Some("power"),
         ("launch" | "app", _) => Some("launch"),
-        ("audio", _) => Some("audio"),
+        ("audio" | "discord", _) => Some("audio"),
         ("sound", _) => Some("sound"),
         ("obs", _) => Some("obs"),
         ("media", _) => Some("media"),
@@ -729,6 +744,24 @@ mod tests {
         agent.store.lock().unwrap().set_permission(device.as_deref().unwrap(), "power", true).unwrap();
         assert_eq!(say(&agent, &mut device, "2", "command", lock).0["type"], "ack");
         assert_eq!(runs.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn discord_gets_the_pcs_credentials_and_a_new_token_is_kept() {
+        let seen = Arc::new(Mutex::new(Value::Null));
+        let log = seen.clone();
+        let exec: Executor = Box::new(move |_, args| {
+            *log.lock().unwrap() = args.clone();
+            Ok(json!({"mute": true, "token": {"access_token": "t"}}))
+        });
+        let agent = Agent::new(Store::in_memory().unwrap(), exec);
+        agent.store.lock().unwrap().set_discord("42", "sec").unwrap();
+        // Whatever the phone sends for the credentials is replaced.
+        let result = agent.discord("discord.mute", &json!({"clientSecret": "phone"})).unwrap();
+        assert_eq!(result, json!({"mute": true}));
+        assert_eq!(seen.lock().unwrap()["clientSecret"], "sec");
+        assert_eq!(agent.store.lock().unwrap().discord().2, json!({"access_token": "t"}));
+        assert_eq!(permission("discord.leave"), Some("audio"));
     }
 
     #[test]

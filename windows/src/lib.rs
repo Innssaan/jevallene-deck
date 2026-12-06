@@ -1,4 +1,5 @@
 pub mod audio;
+pub mod discord;
 pub mod input;
 pub mod macros;
 pub mod media;

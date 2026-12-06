@@ -224,6 +224,9 @@ pub fn execute(action: &str, args: &Value) -> Result<Value, String> {
     if action.starts_with("sound.") {
         return crate::sound::execute(action, args);
     }
+    if action.starts_with("discord.") {
+        return crate::discord::execute(action, args);
+    }
     if action.starts_with("obs.") {
         return crate::obs::execute(action, args);
     }

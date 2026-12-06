@@ -79,6 +79,9 @@ fn overview(app: State<App>) -> Result<Value, String> {
         "auditDays": store.audit_days(),
         "obsPort": store.obs().0,
         "obsPasswordSet": !store.obs().1.is_empty(),
+        "discordId": store.discord().0,
+        "discordSecretSet": !store.discord().1.is_empty(),
+        "discordLinked": store.discord().2.is_object(),
     }))
 }
 
@@ -214,6 +217,21 @@ fn set_obs(app: State<App>, port: u16, password: String) -> Result<(), String> {
     text(store.set_obs(port, &password))
 }
 
+/// An empty secret keeps the stored one.
+#[tauri::command]
+fn set_discord(app: State<App>, client_id: String, secret: String) -> Result<(), String> {
+    let store = app.agent.store.lock().unwrap();
+    let secret = if secret.is_empty() { store.discord().1 } else { secret };
+    text(store.set_discord(client_id.trim(), secret.trim()))
+}
+
+/// Signs in to Discord once. Discord asks the user to press Authorize.
+#[tauri::command]
+async fn link_discord(app: State<'_, App>) -> Result<(), String> {
+    let agent = app.agent.clone();
+    tauri::async_runtime::spawn_blocking(move || agent.discord("discord.link", &Value::Null).map(|_| ())).await.map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 fn audit_log(app: State<App>) -> Result<Vec<store::AuditEntry>, String> {
     text(app.agent.store.lock().unwrap().audit_log())
@@ -312,7 +330,7 @@ fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             overview, pair_offer, revoke, add_app, pick, test_sound, set_autostart, get_deck, save_deck, export_page, import_page, desktop_shortcuts, remove_app, set_permission, add_sound, update_sound, remove_sound,
-            set_options, set_obs, audit_log, export_backup, import_backup
+            set_options, set_obs, set_discord, link_discord, audit_log, export_backup, import_backup
         ])
         .setup(|app| {
             app.manage(start().map_err(|e| e.to_string())?);

@@ -61,7 +61,7 @@ void main() {
 
   test('an earlier Discord page gets the new keys, and the old chat page is gone', () {
     final deck = Deck.fromJson({
-      'v': 5, // the old default Bisu mic key is moved to the global F17
+      'v': 5, // the old key presses become direct Discord actions
       'pages': [
         {
           'id': 'app-discord',
@@ -76,9 +76,9 @@ void main() {
     });
     expect([for (final p in deck.pages) p.name], ['Discord']);
     expect(deck.pages.first.buttons.where((b) => b.label == 'Bisu mic').length, 1);
-    expect(deck.pages.first.buttons.firstWhere((b) => b.label == 'Bisu mic').args['keys'], 'f17');
+    expect(deck.pages.first.buttons.firstWhere((b) => b.label == 'Bisu mic').action, 'discord.mute');
     expect(deck.pages.first.buttons.map((b) => b.slot).toSet().length, deck.pages.first.buttons.length);
-    expect(deck.pages.first.buttons.where((b) => b.args['keys'] == 'f19').length, 1);
+    expect(deck.pages.first.buttons.where((b) => b.action == 'discord.leave').length, 1);
     expect(deck.pages.first.buttons.length, 15);
     expect(Deck.fromJson(deck.toJson()).toJson(), deck.toJson());
   });
