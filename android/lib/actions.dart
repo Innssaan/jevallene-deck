@@ -60,7 +60,7 @@ const buttonActions = <String, (String, List<Field>)>{
     [
       _soundId,
       Field('mode', 'Mode', 'choice',
-          options: {'play': 'Putar', 'toggle': 'Putar/berhenti', 'loop': 'Ulang terus'}, initial: 'play'),
+          options: {'play': 'Putar (ulang dari awal)', 'toggle': 'Putar/berhenti', 'loop': 'Ulang terus'}, initial: 'play'),
       _fadeIn,
       _fadeOut,
     ]

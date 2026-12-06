@@ -173,7 +173,7 @@
     let args;
     if (kind === "key") args = { keys: typed.trim() };
     else if (kind === "text.type") args = { text: typed };
-    else if (kind === "sound.play") args = { id: target?.value, mode: "toggle" };
+    else if (kind === "sound.play") args = { id: target?.value, mode: "play" };
     else args = { appId: target?.value };
     if (Object.values(args).some((v) => !v)) return fail("Isi dulu sasarannya.");
     const label = ui("new-label").value.trim() || target?.text || typed.trim().slice(0, 20);

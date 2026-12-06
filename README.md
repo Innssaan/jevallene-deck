@@ -4,7 +4,7 @@ HP Android sebagai control deck untuk PC Windows. Spesifikasi: `../Jevallene_Dec
 
 ## Pakai
 
-1. PC: keluar dari versi lama lewat tray, lalu jalankan `dist/JevalleneDeck-0.9.exe`. Saat Windows Firewall bertanya, izinkan untuk jenis jaringan yang sedang aktif (sebaiknya jaringan rumah diset Private, lalu izinkan Private saja).
+1. PC: keluar dari versi lama lewat tray, lalu jalankan `dist/JevalleneDeck-0.10.exe`. Saat Windows Firewall bertanya, izinkan untuk jenis jaringan yang sedang aktif (sebaiknya jaringan rumah diset Private, lalu izinkan Private saja).
 2. HP: pasang `dist/JevalleneDeck-arm64.apk` (satu Wi-Fi dengan PC).
 3. Di PC tekan **Tampilkan QR**, di HP tekan **Pindai QR**.
 4. Tambah aplikasi/folder/URL di bagian "Yang boleh dibuka dari HP" agar bisa dijadikan tombol. Shortcut di Desktop bisa dipilih lewat "Ambil dari Desktop" lalu tekan Tambah; tombolnya di HP memakai logo aplikasi itu.
@@ -19,7 +19,7 @@ otomatis, IP manual, banyak halaman, system tray.
 - Input: shortcut, tahan tombol, ulang, klik/tahan/scroll/gerak mouse, trackpad, buka/tutup aplikasi (allowlist).
 - Macro: langkah berurutan dengan jeda, ulang, kondisi, variabel.
 - Audio: volume utama, mikrofon, per aplikasi, ganti perangkat.
-- Soundboard: di aplikasi PC pakai "Pilih file suara", "Pilih folder", atau seret ke jendela; "Tes" memutarnya di PC (tekan lagi untuk berhenti). Kirim ke mikrofon perlu VB-CABLE (pasang sendiri); aplikasi menunjukkan apakah sudah terdeteksi dan langkahnya.
+- Soundboard di HP: ketuk untuk memutar, ketuk lagi untuk mengulang dari awal (tidak menumpuk); tekan lama untuk "Hentikan". Di aplikasi PC pakai "Pilih file suara", "Pilih folder", atau seret ke jendela; "Tes" memutarnya di PC (tekan lagi untuk berhenti). Kirim ke mikrofon perlu VB-CABLE (pasang sendiri); aplikasi menunjukkan apakah sudah terdeteksi dan langkahnya.
 - OBS: aktifkan WebSocket server di OBS, isi port dan password di aplikasi PC.
 - Spotify lewat kontrol media Windows. Discord lewat keybind global (samakan dengan tombol).
 - Profil manual/otomatis, ikon gambar sendiri.

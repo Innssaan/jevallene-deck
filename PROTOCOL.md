@@ -76,7 +76,7 @@ to an address whose certificate matches the pinned fingerprint.
 | `audio.set` | `{"target": "master" / "mic" / "app", "app"?, "volume"?, "delta"?, "mute"?: bool or "toggle"}` | |
 | `audio.device` | `{"id"}` | |
 | `sound.list` | | `{"sounds": [{"id", "name"}]}` |
-| `sound.play` | `{"id", "mode"?: "play" / "toggle" / "loop", "fadeIn"?, "fadeOut"?}` | |
+| `sound.play` | `{"id", "mode"?: "play" / "toggle" / "loop", "fadeIn"?, "fadeOut"?}` | `play` (default) restarts that sound from the start |
 | `sound.hold` | `{"id", "down": bool, "fadeIn"?, "fadeOut"?}` | |
 | `sound.queue` | `{"op": "add" / "remove" / "next" / "clear", "id"?, "index"?}` | |
 | `sound.pause`, `sound.stop` | `{"id"?}` (none = all) | |

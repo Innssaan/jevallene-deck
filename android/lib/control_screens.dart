@@ -305,12 +305,16 @@ Widget _soundPanel(DeckClient client) => _Live(
                         side: BorderSide(color: playing.containsKey(s['id']) ? lit : frost(0.12))),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
-                      onTap: () => send('sound.play', {'id': s['id'], 'mode': 'toggle'}),
+                      // A looping sound has no end to wait for, so a tap stops it.
+                      onTap: () => playing[s['id']]?['loop'] == true
+                          ? send('sound.stop', {'id': s['id']})
+                          : send('sound.play', {'id': s['id'], 'mode': 'play'}),
                       onLongPress: () => showModalBottomSheet<void>(
                         context: context,
                         builder: (sheet) => SafeArea(
                           child: Column(mainAxisSize: MainAxisSize.min, children: [
                             for (final (text, action, args) in [
+                              ('Hentikan', 'sound.stop', {'id': s['id']}),
                               ('Ulang terus', 'sound.play', {'id': s['id'], 'mode': 'loop'}),
                               ('Tambah ke antrean', 'sound.queue', {'id': s['id'], 'op': 'add'}),
                             ])

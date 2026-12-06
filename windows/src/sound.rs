@@ -105,7 +105,11 @@ impl<O: Output> Board<O> {
 
     pub fn play(&mut self, sound: Sound, mode: &str) -> Result<()> {
         match mode {
-            "play" => self.start(sound, false, false),
+            // Like Discord: pressing again cuts this sound and starts it over; other sounds keep playing.
+            "play" => {
+                self.playing.retain(|p| p.sound.id != sound.id);
+                self.start(sound, false, false)
+            }
             "toggle" | "loop" if self.is_playing(&sound.id) => {
                 self.stop(Some(&sound.id));
                 Ok(())
@@ -396,8 +400,12 @@ mod tests {
         let mut board = Board::new(Silent::default());
         let b = &mut board;
         run(b, "sound.play", json!({"id": "a", "streams": 2})).unwrap();
-        run(b, "sound.play", json!({"id": "a"})).unwrap();
+        // Pressing the same sound again restarts it instead of stacking a second copy.
+        assert_eq!(ids(&run(b, "sound.play", json!({"id": "a"})).unwrap()), ["a"]);
+        run(b, "sound.play", json!({"id": "c"})).unwrap();
         assert!(run(b, "sound.play", json!({"id": "b"})).is_err());
+        run(b, "sound.play", json!({"id": "a"})).unwrap(); // a restart still works at the limit
+        run(b, "sound.stop", json!({"id": "c"})).unwrap();
         let status = run(b, "sound.play", json!({"id": "a", "mode": "toggle"})).unwrap();
         assert!(ids(&status).is_empty());
         run(b, "sound.play", json!({"id": "b", "mode": "loop"})).unwrap();
