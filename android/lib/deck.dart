@@ -111,6 +111,15 @@ void _addKnobAndDiscord(List<DeckPage> pages) {
 }
 
 
+/// Mute and deafen moved from Discord's in-window shortcuts to global F17/F18, which work whatever is in front.
+void _globalDiscordKeys(List<DeckPage> pages) {
+  const moved = {'Bisu mic': ('ctrl+shift+m', 'f17'), 'Deafen': ('ctrl+shift+d', 'f18')};
+  for (final b in pages.where((p) => p.id == 'app-discord').expand((p) => p.buttons)) {
+    final (old, now) = moved[b.label] ?? ('', '');
+    if (b.action == 'key' && b.args['keys'] == old) b.args['keys'] = now;
+  }
+}
+
 class DeckPage {
   final String id;
   String name;
@@ -203,6 +212,7 @@ class Deck {
     if (version < 5) _trimHome(pages);
     if (version < 6) _addKnobAndDiscord(pages);
     if (version < 7) pages.removeWhere((p) => p.id == 'app-discord-chat');
+    if (version < 8) _globalDiscordKeys(pages);
     final layout = j['layout'];
     return Deck(pages,
         layout: layouts.containsKey(layout) ? layout as String : '5x3',
@@ -223,7 +233,7 @@ class Deck {
       ]);
 
   Map<String, dynamic> toJson() => {
-        'v': 7,
+        'v': 8,
         'layout': layout,
         'pages': [for (final p in pages) p.toJson()],
         if (pinned.isNotEmpty) 'pinned': [for (final b in pinned) b.toJson()],
