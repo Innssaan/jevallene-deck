@@ -17,6 +17,8 @@ struct App {
     server_error: Option<String>,
     /// Kept alive so the phone can keep finding this PC.
     _discovery: Option<mdns_sd::ServiceDaemon>,
+    /// What the last drag and drop did, shown in the window.
+    dropped: std::sync::Mutex<String>,
 }
 
 /// Announces the PC on the LAN. Only an address hint: the phone still pins the certificate.
@@ -61,6 +63,7 @@ fn overview(app: State<App>) -> Result<Value, String> {
         "port": PORT,
         "addresses": addresses(),
         "error": app.server_error,
+        "dropped": *app.dropped.lock().unwrap(),
         "devices": store.devices().map_err(|e| e.to_string())?,
         "apps": store.apps().map_err(|e| e.to_string())?,
         "sounds": store.sounds().map_err(|e| e.to_string())?,
@@ -84,6 +87,11 @@ fn set_permission(app: State<App>, id: String, permission: String, allowed: bool
 
 #[tauri::command]
 fn add_sound(app: State<App>, name: String, path: String) -> Result<(), String> {
+    add_to_board(&app, &name, &path)
+}
+
+/// A file, or every new audio file in a folder. Used by the form, the pickers and drag and drop.
+fn add_to_board(app: &App, name: &str, path: &str) -> Result<(), String> {
     let (name, path) = (name.trim(), path.trim().trim_matches('"'));
     let target = Path::new(path);
     if !target.is_absolute() {
@@ -107,6 +115,26 @@ fn add_sound(app: State<App>, name: String, path: String) -> Result<(), String> 
         added += 1;
     }
     if added == 0 { Err("Tidak ada file suara baru di folder itu.".into()) } else { Ok(()) }
+}
+
+/// Plays the sound on this PC exactly as the phone would, and stops it on a second press.
+#[tauri::command]
+fn test_sound(app: State<App>, id: String) -> Result<(), String> {
+    let args = app.agent.with_sound(&json!({"id": id, "mode": "toggle"}))?;
+    sound::execute("sound.play", &args).map(|_| ())
+}
+
+/// The Windows "open" window, so no path has to be typed. Async: a dialog must not block the app's main thread.
+#[tauri::command]
+async fn pick(kind: String) -> Vec<String> {
+    let dialog = rfd::FileDialog::new();
+    let picked = match kind.as_str() {
+        "sounds" => dialog.add_filter("Suara", &sound::AUDIO_TYPES).pick_files().unwrap_or_default(),
+        "folder" => dialog.pick_folder().into_iter().collect(),
+        "backup" => dialog.add_filter("Cadangan", &["json"]).pick_file().into_iter().collect(),
+        _ => dialog.pick_file().into_iter().collect(),
+    };
+    picked.into_iter().filter_map(|p| p.to_str().map(String::from)).collect()
 }
 
 #[tauri::command]
@@ -220,7 +248,7 @@ fn start() -> store::Result<App> {
     };
     let fingerprint = identity.fingerprint();
     let discovery = announce(&fingerprint).map_err(|e| eprintln!("discovery unavailable: {e}")).ok();
-    Ok(App { agent, fingerprint, server_error, _discovery: discovery })
+    Ok(App { agent, fingerprint, server_error, _discovery: discovery, dropped: Default::default() })
 }
 
 fn show(app: &tauri::AppHandle) {
@@ -233,7 +261,7 @@ fn show(app: &tauri::AppHandle) {
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
-            overview, pair_offer, revoke, add_app, desktop_shortcuts, remove_app, set_permission, add_sound, update_sound, remove_sound,
+            overview, pair_offer, revoke, add_app, pick, test_sound, desktop_shortcuts, remove_app, set_permission, add_sound, update_sound, remove_sound,
             set_options, set_obs, audit_log, export_backup, import_backup
         ])
         .setup(|app| {
@@ -253,6 +281,22 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            // Sound files or folders dragged onto the window go straight to the soundboard.
+            if let WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
+                let app = window.state::<App>();
+                let failed: Vec<String> = paths
+                    .iter()
+                    .filter_map(|path| {
+                        let problem = add_to_board(&app, "", path.to_str()?).err()?;
+                        Some(format!("{}: {problem}", path.file_name()?.to_string_lossy()))
+                    })
+                    .collect();
+                *app.dropped.lock().unwrap() = if failed.is_empty() {
+                    format!("{} item ditambahkan ke Soundboard.", paths.len())
+                } else {
+                    failed.join(" · ")
+                };
+            }
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.hide();

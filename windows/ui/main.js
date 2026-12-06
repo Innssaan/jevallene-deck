@@ -59,9 +59,11 @@ function renderSounds(state) {
         invoke("update_sound", { id: sound.id, volume: Number(volume.value), device: device.value || null, monitor: monitor.checked })
           .then(refresh, fail);
       volume.onchange = device.onchange = monitor.onchange = save;
+      const test = element("button", { textContent: "Tes", title: "Putar di PC; tekan lagi untuk berhenti" });
+      test.onclick = () => invoke("test_sound", { id: sound.id }).catch(fail);
       const remove = element("button", { textContent: "Hapus" });
       remove.onclick = () => invoke("remove_sound", { id: sound.id }).then(refresh, fail);
-      li.append(name, volume, device, monitorLabel, remove);
+      li.append(name, volume, device, monitorLabel, test, remove);
       return li;
     }),
   );
@@ -120,6 +122,9 @@ async function refresh() {
     "Cabut", (d) => invoke("revoke", { id: d.id }));
   state.devices.forEach((device, i) => $("devices").children[i].firstChild.append(permissions(state.permissions, device)));
   renderSounds(state);
+  if (state.dropped) $("dropped").textContent = state.dropped;
+  const cable = state.outputs.find((name) => /cable input/i.test(name));
+  $("cable").textContent = cable ? `Terdeteksi: ${cable}. Lanjutkan dari langkah 2.` : "Kabel virtual belum terdeteksi.";
   $("streams").value = state.streams;
   $("audit-days").value = state.auditDays;
   $("obs-port").value = state.obsPort;
@@ -159,6 +164,30 @@ $("desktop").onchange = () => {
   $("path").value = picked.value;
   $("desktop").value = "";
 };
+
+// "Pilih …" buttons: sounds are added at once, the other forms are only filled in.
+async function choose(kind, use) {
+  $("error").textContent = "";
+  try {
+    const paths = await invoke("pick", { kind });
+    if (paths.length) await use(paths);
+    await refresh();
+  } catch (e) {
+    fail(e);
+  }
+}
+const addSounds = async (paths) => {
+  for (const path of paths) await invoke("add_sound", { name: "", path });
+};
+$("sound-file").onclick = () => choose("sounds", addSounds);
+$("sound-folder").onclick = () => choose("folder", addSounds);
+const fillApp = ([path]) => {
+  $("path").value = path;
+  $("name").value = path.split("\\").pop().replace(/\.(exe|lnk|url|bat|cmd)$/i, "");
+};
+$("app-file").onclick = () => choose("program", fillApp);
+$("app-folder").onclick = () => choose("folder", fillApp);
+$("restore-pick").onclick = () => choose("backup", ([path]) => ($("restore-path").value = path));
 
 refresh().catch(fail);
 setInterval(() => refresh().catch(fail), 3000);

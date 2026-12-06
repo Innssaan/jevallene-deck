@@ -249,7 +249,7 @@ impl Agent {
 
     /// Replaces the phone's sound id with the file and settings the PC holds for it.
     /// Anything path-like sent by the phone is discarded.
-    fn with_sound(&self, args: &Value) -> Outcome {
+    pub fn with_sound(&self, args: &Value) -> Outcome {
         let mut full = serde_json::Map::new();
         for key in ["id", "down", "mode", "op", "index", "fadeIn", "fadeOut"] {
             if !args[key].is_null() {

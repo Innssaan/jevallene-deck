@@ -12,6 +12,7 @@ mdns-sd = "0.22.1"
 png = "0.18.1"
 qrcode = "0.15.0"
 rcgen = { version = "0.14.11", default-features = false, features = ["crypto", "ring"] }
+rfd = "0.18.0"
 rodio = "0.23.0"
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 rustls = { version = "0.23.48", default-features = false, features = ["ring", "std", "tls12"] }

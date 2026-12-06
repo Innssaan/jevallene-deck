@@ -54,6 +54,11 @@
   #error:empty { display: none; }
   form { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
   #path, .wide { flex: 1; min-width: 220px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  h3 { font-size: 13px; margin: 16px 0 4px; }
+  ol { padding-left: 18px; margin: 6px 0; color: #98a1b8; }
+  ol li { display: list-item; padding: 3px 0; border: 0; }
+  ol li + li { border: 0; }
 </style>
 <h1>Jevallene Deck</h1>
 <p id="error" role="alert"></p>
@@ -79,6 +84,7 @@
   <h2>Yang boleh dibuka dari HP</h2>
   <ul id="apps"></ul>
   <select id="desktop" class="wide" aria-label="Ambil dari Desktop"><option value="">Ambil dari Desktop…</option></select>
+  <div class="row"><button type="button" id="app-file">Pilih file…</button><button type="button" id="app-folder">Pilih folder…</button></div>
   <form id="add">
     <input id="name" placeholder="Nama" aria-label="Nama" required />
     <input id="path" placeholder="C:\Path\app.exe, folder, file, atau https://…" aria-label="Path atau URL" required />
@@ -88,12 +94,22 @@
 <section>
   <h2>Soundboard</h2>
   <ul id="sounds"></ul>
+  <div class="row"><button type="button" id="sound-file">Pilih file suara…</button><button type="button" id="sound-folder">Pilih folder…</button></div>
+  <p><small id="dropped" role="status">Atau seret file dan folder suara ke jendela ini.</small></p>
+  <details><summary>Ketik path sendiri</summary>
   <form id="add-sound">
     <input id="sound-name" placeholder="Nama (boleh kosong)" aria-label="Nama suara" />
     <input id="sound-path" class="wide" placeholder="C:\Path\suara.mp3 atau folder berisi suara" aria-label="Path file atau folder suara" required />
     <button>Tambah</button>
   </form>
-  <p><small>Agar terdengar di mikrofon (Discord, game), pasang kabel audio virtual seperti VB-CABLE lalu pilih sebagai keluaran.</small></p>
+  </details>
+  <h3>Suara masuk ke mikrofon</h3>
+  <p id="cable" role="status"></p>
+  <ol id="cable-steps">
+    <li>Unduh VB-CABLE dari vb-audio.com/Cable, jalankan penginstalnya sebagai administrator, lalu mulai ulang PC.</li>
+    <li>Di daftar suara di atas, pilih keluaran "CABLE Input" dan centang Monitor agar kamu tetap mendengarnya.</li>
+    <li>Di Discord atau game, pilih mikrofon "CABLE Output". Suara aslimu butuh digabung ke kabel itu: Windows, Sound, Recording, mic kamu, Listen, putar ke "CABLE Input".</li>
+  </ol>
 </section>
 
 <section>
@@ -119,6 +135,7 @@
   <h2>Cadangan</h2>
   <button id="backup">Buat cadangan</button>
   <form id="restore">
+    <button type="button" id="restore-pick">Pilih file…</button>
     <input id="restore-path" class="wide" placeholder="Path file backup-….json" aria-label="Path file cadangan" required />
     <button>Pulihkan</button>
   </form>
