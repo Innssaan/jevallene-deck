@@ -90,13 +90,19 @@ fn send(inputs: &[INPUT]) -> Result<(), String> {
     }
 }
 
+/// Programs that read the hardware scan code (Discord's global keybinds, many games) ignore a key that has none.
+fn scan(code: u16) -> u16 {
+    // SAFETY: a plain lookup with no pointers.
+    unsafe { MapVirtualKeyW(code as u32, MAPVK_VK_TO_VSC) as u16 }
+}
+
 fn key(code: u16, up: bool) -> INPUT {
     // Arrows, navigation, Win and media keys need the extended flag.
     let extended = matches!(code, 0x21..=0x28 | 0x2C..=0x2E | 0x5B | 0xAD..=0xB3);
     let flags = if up { KEYEVENTF_KEYUP } else { 0 } | if extended { KEYEVENTF_EXTENDEDKEY } else { 0 };
     INPUT {
         r#type: INPUT_KEYBOARD,
-        Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: code, wScan: 0, dwFlags: flags, time: 0, dwExtraInfo: 0 } },
+        Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: code, wScan: scan(code), dwFlags: flags, time: 0, dwExtraInfo: 0 } },
     }
 }
 
@@ -313,6 +319,13 @@ fn perform(action: &str, args: &Value) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keys_carry_a_scan_code() {
+        for code in [VK_F17, VK_F19, b'A' as u16, VK_CONTROL] {
+            assert_ne!(scan(code), 0, "{code}");
+        }
+    }
 
     #[test]
     fn punctuation_keys_parse() {

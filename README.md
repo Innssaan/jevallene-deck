@@ -4,7 +4,7 @@ HP Android sebagai control deck untuk PC Windows. Spesifikasi: `../Jevallene_Dec
 
 ## Pakai
 
-1. PC: keluar dari versi lama lewat tray, lalu jalankan `dist/JevalleneDeck-0.10.exe`. Saat Windows Firewall bertanya, izinkan untuk jenis jaringan yang sedang aktif (sebaiknya jaringan rumah diset Private, lalu izinkan Private saja).
+1. PC: keluar dari versi lama lewat tray, lalu jalankan `dist/JevalleneDeck-0.11.exe`. Saat Windows Firewall bertanya, izinkan untuk jenis jaringan yang sedang aktif (sebaiknya jaringan rumah diset Private, lalu izinkan Private saja).
 2. HP: pasang `dist/JevalleneDeck-arm64.apk` (satu Wi-Fi dengan PC).
 3. Di PC tekan **Tampilkan QR**, di HP tekan **Pindai QR**.
 4. Tambah aplikasi/folder/URL di bagian "Yang boleh dibuka dari HP" agar bisa dijadikan tombol. Shortcut di Desktop bisa dipilih lewat "Ambil dari Desktop" lalu tekan Tambah; tombolnya di HP memakai logo aplikasi itu.
