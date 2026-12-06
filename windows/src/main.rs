@@ -82,6 +82,7 @@ fn overview(app: State<App>) -> Result<Value, String> {
         "discordId": store.discord().0,
         "discordSecretSet": !store.discord().1.is_empty(),
         "discordLinked": store.discord().2.is_object(),
+        "discordLast": *app.agent.discord_last.lock().unwrap(),
     }))
 }
 

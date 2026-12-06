@@ -144,7 +144,7 @@ async function refresh() {
   $("obs-password").placeholder = state.obsPasswordSet ? "tersimpan (kosongkan bila tidak diubah)" : "password WebSocket OBS";
   $("discord-id").value = state.discordId;
   $("discord-secret").placeholder = state.discordSecretSet ? "tersimpan (kosongkan bila tidak diubah)" : "Client Secret";
-  $("discord-state").textContent = state.discordLinked ? "Terhubung ke Discord." : "Belum terhubung.";
+  $("discord-state").textContent = state.discordLinked ? "Terhubung ke Discord." : "Belum terhubung.";`n  $("discord-last").textContent = state.discordLast ? `Aksi terakhir: ${state.discordLast}` : "";
   list($("apps"), state.apps, "Belum ada.", (a) => a.name, (a) => a.path, "Hapus", (a) => invoke("remove_app", { id: a.id }));
 }
 

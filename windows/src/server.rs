@@ -83,6 +83,8 @@ pub struct Agent {
     runs: AtomicU64,
     /// Counts deck changes, so an out-of-date phone or PC window cannot overwrite a newer deck.
     deck_rev: AtomicU64,
+    /// What the last Discord action did, shown in the PC window so a failure is visible without the phone.
+    pub discord_last: Mutex<String>,
     exec: Executor,
 }
 
@@ -113,6 +115,7 @@ impl Agent {
             live: Mutex::default(),
             runs: AtomicU64::new(0),
             deck_rev: AtomicU64::new(1),
+            discord_last: Mutex::new(String::new()),
             exec,
         })
     }
@@ -149,7 +152,12 @@ impl Agent {
         full.insert("clientId".into(), json!(id));
         full.insert("clientSecret".into(), json!(secret));
         full.insert("token".into(), token);
-        let mut result = (self.exec)(action, &Value::Object(full))?;
+        let result = (self.exec)(action, &Value::Object(full));
+        *self.discord_last.lock().unwrap() = match &result {
+            Ok(_) => format!("{action}: berhasil"),
+            Err(e) => format!("{action}: {e}"),
+        };
+        let mut result = result?;
         if let Some(token) = result.as_object_mut().and_then(|o| o.remove("token")) {
             self.store.lock().unwrap().set_discord_token(&token).map_err(|e| e.to_string())?;
         }
